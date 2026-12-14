@@ -1,0 +1,1960 @@
+
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pikku Potilas – Sairauden- ja kasvunseuranta</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
+  <style>
+    :root {
+      --bg: linear-gradient(135deg, #eef6ff 0%, #fef6fb 50%, #fff9eb 100%);
+      --card: rgba(255, 255, 255, 0.94);
+      --text: #2d3448;
+      --muted: #6c7693;
+      --border: #e6ebf5;
+      --shadow: 0 10px 28px rgba(68, 88, 144, 0.08);
+      --primary: #4f86f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px 12px 52px;
+      line-height: 1.45;
+    }
+    .app { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+    .top-bar {
+      background: var(--card); border: 2px solid #fff; border-radius: 999px;
+      padding: 9px 16px; box-shadow: var(--shadow);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .dt-left, .top-right { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-weight: 800; font-size: 0.94rem; }
+    .weekday-badge { background: linear-gradient(135deg, #e7f0ff, #f1eaff); color: #3b5ec9; padding: 4px 12px; border-radius: 999px; font-size: 0.86rem; }
+    .clock-pill {
+      display: inline-flex; align-items: center; gap: 6px; background: #f4f7fd; border: 1.5px solid var(--border);
+      padding: 4px 12px; border-radius: 999px; font-weight: 900; font-variant-numeric: tabular-nums;
+    }
+    .lang-sw { display: inline-flex; background: #eef2fa; padding: 3px; border-radius: 999px; border: 1.5px solid var(--border); gap: 2px; }
+    .lang-btn {
+      border: none; background: transparent; padding: 4px 10px; border-radius: 999px;
+      font-family: inherit; font-weight: 800; font-size: 0.8rem; color: var(--muted); cursor: pointer;
+    }
+    .lang-btn.active { background: #fff; color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+    .tabs-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px; }
+    .patient-tab {
+      border: 2px solid #fff; background: rgba(255,255,255,0.75); color: var(--muted);
+      font-family: inherit; font-weight: 800; font-size: 0.93rem; padding: 9px 15px; border-radius: 18px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(68,88,144,0.06); transition: 0.15s;
+    }
+    .patient-tab:hover { background: #fff; transform: translateY(-2px); }
+    .patient-tab.active { background: linear-gradient(135deg, #5c93ff, #4376eb); color: #fff; box-shadow: 0 8px 18px rgba(67,118,235,0.28); }
+    .patient-tab .tab-edit { font-size: 0.8rem; padding: 2px 5px; border-radius: 8px; background: rgba(255,255,255,0.25); }
+    .patient-tab:not(.active) .tab-edit { background: #eef3fb; }
+    .add-patient-tab {
+      border: 2px dashed #b9cbf0; background: rgba(255,255,255,0.65); color: #3d64bd;
+      font-family: inherit; font-weight: 800; font-size: 0.88rem; padding: 9px 14px; border-radius: 18px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .add-patient-tab:hover { background: #fff; border-color: var(--primary); }
+
+    .card {
+      background: var(--card); border-radius: 24px; padding: 18px 20px;
+      box-shadow: var(--shadow); border: 2px solid #fff;
+    }
+    .header-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .mascot {
+      width: 54px; height: 54px; border-radius: 18px;
+      background: linear-gradient(135deg, #ffe29f, #ffa99f);
+      display: flex; align-items: center; justify-content: center; font-size: 31px;
+      box-shadow: 0 6px 14px rgba(255,169,159,0.35); flex-shrink: 0;
+    }
+    .brand h1 { font-size: 1.38rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 0.88rem; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+    .age-chip {
+      display: inline-flex; align-items: center; gap: 4px; background: #fff4e5; color: #a15208;
+      border: 1.5px solid #ffe0b5; padding: 2px 10px; border-radius: 999px; font-weight: 800; font-size: 0.8rem;
+    }
+    .patient-chip {
+      display: inline-flex; align-items: center; gap: 5px; background: #f0f5ff; color: #3664c9;
+      border: 1.5px dashed #bfd4ff; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+    }
+    .header-stats { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .stat-pill {
+      background: #f7f9fc; border: 1.5px solid var(--border); padding: 7px 11px; border-radius: 14px;
+      font-size: 0.83rem; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 5px;
+    }
+    .stat-pill strong { color: var(--text); font-size: 0.94rem; }
+
+    .card-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .card-title { font-size: 1.1rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+    .actions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 13px; }
+    @media (max-width: 520px) { .actions-grid { grid-template-columns: repeat(2, 1fr); } }
+    .action-tile { position: relative; display: flex; flex-direction: column; }
+    .action-btn {
+      width: 100%; border: none; border-radius: 22px; padding: 15px 10px 13px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      font-family: inherit; font-weight: 800; font-size: 0.95rem; color: #24304a;
+      transition: transform 0.14s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.14s;
+      box-shadow: 0 7px 0 rgba(0,0,0,0.08), 0 10px 18px rgba(0,0,0,0.05); min-height: 114px; user-select: none;
+    }
+    .action-btn:hover { transform: translateY(-3px); }
+    .action-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,0.08); }
+    .action-btn .emoji { font-size: 2.15rem; line-height: 1; }
+    .action-btn .label { word-break: break-word; text-align: center; }
+    .action-btn .sub-hint { font-size: 0.72rem; font-weight: 700; opacity: 0.74; }
+
+    .btn-fever { background: linear-gradient(160deg, #ffdad6, #ffb3b3); color: #6b1414; box-shadow: 0 7px 0 #e58e8e; }
+    .btn-weight { background: linear-gradient(160deg, #d7f1ff, #a5defc); color: #0b4466; box-shadow: 0 7px 0 #7ec0e6; }
+    .btn-height { background: linear-gradient(160deg, #ede2ff, #d1b5ff); color: #3f1878; box-shadow: 0 7px 0 #b18feb; }
+    .btn-custom-0 { background: linear-gradient(160deg, #dffbe6, #aeeec0); color: #164f2a; box-shadow: 0 7px 0 #85d49b; }
+    .btn-custom-1 { background: linear-gradient(160deg, #ffe9d6, #ffcba4); color: #6b3510; box-shadow: 0 7px 0 #eba878; }
+    .btn-custom-2 { background: linear-gradient(160deg, #fff6cf, #ffe68f); color: #634d06; box-shadow: 0 7px 0 #e5c65c; }
+    .btn-custom-3 { background: linear-gradient(160deg, #ffe0f0, #ffbfe0); color: #6b1443; box-shadow: 0 7px 0 #e695be; }
+    .btn-custom-4 { background: linear-gradient(160deg, #d7fcf8, #9ff2e9); color: #0e4e47; box-shadow: 0 7px 0 #72cfc5; }
+    .btn-custom-5 { background: linear-gradient(160deg, #e2e9ff, #beceff); color: #1f326b; box-shadow: 0 7px 0 #95abeb; }
+
+    .add-tile-btn {
+      width: 100%; min-height: 114px; border-radius: 22px; border: 2.5px dashed #c4d3f2;
+      background: #f6f9ff; color: #4666ad; font-family: inherit; font-weight: 800; font-size: 0.92rem;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    }
+    .add-tile-btn:hover { background: #ebf2ff; border-color: #7ca4f5; }
+    .plus-circle {
+      width: 36px; height: 36px; border-radius: 50%; background: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 900;
+      box-shadow: 0 4px 10px rgba(79,134,247,0.15);
+    }
+    .edit-tile-btn {
+      position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.85); cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .btn-pop { animation: popAnim 0.38s cubic-bezier(0.34,1.56,0.64,1); }
+    @keyframes popAnim { 0%{transform:scale(1)} 45%{transform:scale(1.07)} 100%{transform:scale(1)} }
+
+    .graph-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .series-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+    .series-lbl {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      border: 2px solid var(--border); background: #f8faff; font-size: 0.83rem; font-weight: 800; cursor: pointer; user-select: none;
+    }
+    .series-lbl input { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+    .series-lbl.on-fever { border-color: #ffc8c8; background: #fff5f5; color: #b92c2c; }
+    .series-lbl.on-weight { border-color: #bae6fd; background: #f0f9ff; color: #0369a1; }
+    .series-lbl.on-height { border-color: #ddd6fe; background: #f5f3ff; color: #6d28d9; }
+    .series-lbl.on-symptoms { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+
+    .filter-pills { display: flex; gap: 5px; background: #f2f5fb; padding: 4px; border-radius: 14px; }
+    .filter-pill {
+      border: none; background: transparent; padding: 6px 11px; border-radius: 10px;
+      font-family: inherit; font-weight: 700; font-size: 0.82rem; color: var(--muted); cursor: pointer;
+    }
+    .filter-pill.active { background: #fff; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+    .chart-wrapper {
+      position: relative; width: 100%; background: linear-gradient(180deg, #fbfdff, #f7faff);
+      border: 2px solid #edf2fa; border-radius: 20px; padding: 12px 10px 8px; overflow: hidden;
+    }
+    .chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .chart-empty {
+      min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; color: var(--muted); gap: 8px; padding: 24px;
+    }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 10px; font-size: 0.81rem; font-weight: 700; color: var(--muted); }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 11px; height: 11px; border-radius: 50%; }
+    .chart-tooltip {
+      position: absolute; pointer-events: none; background: rgba(34,42,66,0.95); color: #fff;
+      padding: 8px 12px; border-radius: 12px; font-size: 0.82rem; font-weight: 700;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18); transform: translate(-50%, -115%); white-space: nowrap; opacity: 0; transition: opacity 0.15s; z-index: 15;
+    }
+    .chart-tooltip.visible { opacity: 1; }
+
+    /* Fullscreen Chart */
+    .card.graph-fullscreen {
+      position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+      max-width: none !important; border-radius: 0 !important; border: none !important; z-index: 250 !important;
+      background: #fff !important; display: flex !important; flex-direction: column !important; padding: 12px 16px !important; overflow: hidden !important;
+    }
+    .card.graph-fullscreen.mobile-landscape-rotate {
+      inset: auto !important; top: 50% !important; left: 50% !important;
+      width: 100vh !important; height: 100vw !important; transform: translate(-50%, -50%) rotate(90deg) !important;
+    }
+    .card.graph-fullscreen .chart-wrapper { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+    .card.graph-fullscreen #chartArea { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    .card.graph-fullscreen .chart-svg { width: 100%; height: 100%; max-height: 100%; }
+    .exit-fs-btn {
+      display: none; background: linear-gradient(135deg, #4f86f7, #376ae0); color: #fff; border: none;
+      padding: 8px 15px; border-radius: 12px; font-family: inherit; font-weight: 800; font-size: 0.88rem; cursor: pointer; align-items: center; gap: 6px;
+    }
+    .card.graph-fullscreen .exit-fs-btn { display: inline-flex; }
+    .card.graph-fullscreen #fullscreenChartBtn { display: none; }
+
+    /* Prescriptions & History */
+    .rx-list, .history-list { display: flex; flex-direction: column; gap: 10px; }
+    .history-list { max-height: 300px; overflow-y: auto; padding-right: 4px; }
+    .rx-card {
+      background: linear-gradient(135deg, #f8fbff, #fdf8ff); border: 2px solid #e9effa; border-radius: 18px;
+      padding: 13px 15px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .rx-card.alarm-active { border-color: #a9c7ff; background: linear-gradient(135deg, #f0f6ff, #f5f2ff); }
+    .rx-card.course-ended { border-color: #d1fae5; background: linear-gradient(135deg, #f4fdf8, #f8fafe); }
+    .rx-info { flex: 1; min-width: 220px; }
+    .rx-med-name { font-size: 1.02rem; font-weight: 800; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .pill-tag { font-size: 0.77rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #e6efff; color: #2f5cc4; }
+    .pill-tag.dur { background: #fef3c7; color: #92400e; }
+    .pill-tag.ended { background: #dcfce7; color: #166534; }
+    .rx-dosage { font-size: 0.89rem; background: #fff; border: 1.5px solid #edf2fa; border-radius: 12px; padding: 7px 11px; margin-top: 6px; white-space: pre-wrap; font-weight: 600; }
+    .rx-meta { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.83rem; font-weight: 800; }
+    .alarm-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #e2ecff; color: #2955b8; }
+    .alarm-badge.off { background: #eef2f7; color: var(--muted); }
+    .rx-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .rx-times-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
+    .rx-time-slot { background: #f8faff; border: 1.5px solid var(--border); border-radius: 12px; padding: 6px 8px; }
+    .rx-time-slot span { font-size: 0.74rem; font-weight: 800; color: var(--muted); display: block; margin-bottom: 3px; }
+    .rx-time-slot input { width: 100%; border: 1.5px solid #dbe4f5; border-radius: 8px; padding: 4px 6px; font-family: inherit; font-weight: 800; }
+
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw { position: absolute; cursor: pointer; inset: 0; background: #cbd5e1; transition: 0.25s; border-radius: 999px; }
+    .slider-sw:before {
+      position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px;
+      background: #fff; transition: 0.25s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider-sw { background: var(--primary); }
+    input:checked + .slider-sw:before { transform: translateX(20px); }
+
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: #f8fafe; border: 1.5px solid #edf2fa; border-radius: 16px; padding: 9px 13px;
+    }
+    .history-left { display: flex; align-items: center; gap: 11px; }
+    .history-emoji { font-size: 1.4rem; width: 36px; height: 36px; border-radius: 11px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); flex-shrink: 0; }
+    .history-title { font-weight: 800; font-size: 0.94rem; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .val-badge { padding: 2px 9px; border-radius: 999px; font-size: 0.81rem; font-weight: 800; }
+    .temp-normal { background: #dcfce7; color: #166534; }
+    .temp-mild { background: #fef3c7; color: #92400e; }
+    .temp-high { background: #fee2e2; color: #991b1b; }
+    .badge-weight { background: #e0f2fe; color: #0369a1; }
+    .badge-height { background: #ede9fe; color: #6d28d9; }
+    .history-time { font-size: 0.79rem; color: var(--muted); font-weight: 600; }
+    .del-btn { border: none; background: transparent; color: #a3adc2; cursor: pointer; font-size: 1.05rem; padding: 5px 8px; border-radius: 10px; }
+    .del-btn:hover { background: #ffe5e5; color: #e03e3e; }
+
+    /* Buttons & Drive Card */
+    .data-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 10px; }
+    .soft-btn {
+      border: 2px solid var(--border); background: #fff; color: var(--text); font-family: inherit;
+      font-weight: 800; font-size: 0.89rem; padding: 9px 15px; border-radius: 14px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: 0.15s;
+    }
+    .soft-btn:hover { background: #f5f8ff; border-color: #c8d8f8; }
+    .soft-btn:disabled { opacity: 0.52; cursor: not-allowed; }
+    .soft-btn.danger { color: #c93434; border-color: #fad4d4; background: #fff7f7; }
+    .soft-btn.compact { padding: 7px 12px; font-size: 0.83rem; border-radius: 12px; }
+    .primary-btn {
+      border: none; background: linear-gradient(135deg, #5a92ff, #3d75f0); color: #fff;
+      font-family: inherit; font-weight: 800; font-size: 0.96rem; padding: 11px 18px; border-radius: 15px;
+      cursor: pointer; box-shadow: 0 6px 16px rgba(61,117,240,0.28);
+    }
+    .primary-btn.fever-save { background: linear-gradient(135deg, #ff7676, #f04848); box-shadow: 0 6px 16px rgba(240,72,72,0.28); }
+    .primary-btn.danger-save { background: linear-gradient(135deg, #ff6b6b, #d93636); box-shadow: 0 6px 16px rgba(217,54,54,0.28); }
+
+    .drive-card { background: linear-gradient(135deg, rgba(246,250,255,0.96), rgba(243,252,248,0.96)); }
+    .drive-pill { padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 800; background: #edf2f7; color: #4a5568; }
+    .drive-pill.connected { background: #dcfce7; color: #166534; }
+    .drive-pill.syncing { background: #dbeafe; color: #1d4ed8; }
+    .drive-pill.error { background: #fee2e2; color: #991b1b; }
+    .drive-box {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 16px; padding: 13px 15px;
+      margin-bottom: 13px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .drive-auto { display: inline-flex; align-items: center; gap: 8px; background: #f8faff; border: 1.5px solid var(--border); padding: 6px 12px; border-radius: 13px; font-size: 0.84rem; font-weight: 800; }
+    .drive-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+    .drive-footer { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #dce6f7; display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(31,41,66,0.46); backdrop-filter: blur(5px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 320;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; width: 100%; max-width: 480px; border-radius: 26px; padding: 22px;
+      box-shadow: 0 24px 60px rgba(24,34,65,0.25); max-height: 92vh; overflow-y: auto;
+    }
+    .modal-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .modal-desc { font-size: 0.9rem; color: var(--muted); margin-bottom: 16px; }
+    .measure-box { border: 2px solid #ffe0e0; border-radius: 20px; padding: 16px; text-align: center; margin-bottom: 14px; }
+    .measure-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 8px; }
+    .step-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: #fff; font-size: 1.4rem; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.08); }
+    .measure-val { font-size: 2.35rem; font-weight: 900; min-width: 140px; }
+    .status-pill { display: inline-block; padding: 4px 13px; border-radius: 999px; font-size: 0.84rem; font-weight: 800; }
+    .range-slider { width: 100%; height: 10px; cursor: pointer; margin: 8px 0 14px; }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-bottom: 16px; }
+    .quick-chip { border: 1.5px solid var(--border); background: #f8faff; padding: 6px 11px; border-radius: 12px; font-family: inherit; font-weight: 800; font-size: 0.84rem; cursor: pointer; }
+    .modal-actions.split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-group { margin-bottom: 14px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 440px) { .form-row-2 { grid-template-columns: 1fr; } }
+    .form-label { display: block; font-weight: 800; font-size: 0.86rem; margin-bottom: 5px; color: var(--muted); }
+    .text-input, .textarea-input {
+      width: 100%; padding: 10px 13px; border-radius: 14px; border: 2px solid var(--border);
+      font-family: inherit; font-size: 0.96rem; font-weight: 700; color: var(--text); outline: none;
+    }
+    .textarea-input { resize: vertical; min-height: 68px; font-weight: 600; }
+    .emoji-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 7px;
+      max-height: 195px; overflow-y: auto; padding: 8px; background: #f8faff; border: 2px solid var(--border); border-radius: 16px;
+    }
+    .emoji-opt {
+      width: 40px; height: 40px; border-radius: 11px; border: 2px solid transparent; background: #fff;
+      font-size: 1.35rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .emoji-opt.selected { border-color: var(--primary); background: #e3edff; transform: scale(1.08); }
+    .del-row { margin-top: 12px; padding-top: 12px; border-top: 1.5px solid var(--border); display: flex; justify-content: center; }
+    .guide-steps { background: #f8faff; border: 1.5px solid var(--border); border-radius: 16px; padding: 13px 15px; font-size: 0.89rem; display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+    .guide-step-title { font-weight: 800; color: #2955b8; margin-bottom: 2px; }
+    .alarm-ring-card { border: 3px solid #ff9f43; text-align: center; }
+    .alarm-ring-icon { font-size: 3.2rem; display: inline-block; animation: ringShake 0.6s infinite alternate; margin-bottom: 8px; }
+    @keyframes ringShake { 0%{transform:rotate(-12deg)} 100%{transform:rotate(12deg) scale(1.1)} }
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(90px);
+      background: #242e47; color: #fff; padding: 11px 19px; border-radius: 999px; font-weight: 800; font-size: 0.9rem;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.22); z-index: 400; opacity: 0; transition: 0.25s; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <div class="dt-left">
+        <span class="weekday-badge" id="liveWeekday">Maanantai</span>
+        <span id="liveDate">14.12.2026</span>
+      </div>
+      <div class="top-right">
+        <div class="clock-pill"><span>🕒</span><span id="liveTime">00:00:00</span></div>
+        <div class="lang-sw">
+          <button type="button" class="lang-btn active" id="langFiBtn">🇫🇮 FI</button>
+          <button type="button" class="lang-btn" id="langEnBtn">🇬🇧 EN</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="tabs-bar" id="patientTabsBar"></nav>
+
+    <header class="card header-card">
+      <div class="brand">
+        <div class="mascot" id="patientMascot">🧸</div>
+        <div>
+          <h1 id="headerPatientTitle">Pikku Potilas</h1>
+          <div class="brand-sub">
+            <span id="headerSubtitleText">Sairauden- ja kasvunseuranta</span>
+            <span class="age-chip" id="patientAgeChip" style="display:none;"></span>
+            <button class="patient-chip" id="editCurrentPatientBtn"><span id="editPatientChipText">✏️ Muokkaa potilasta</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="header-stats">
+        <div class="stat-pill"><span>🌡️</span><strong id="latestTempStat">–</strong></div>
+        <div class="stat-pill"><span>⚖️</span><strong id="latestWeightStat">–</strong></div>
+        <div class="stat-pill"><span>📏</span><strong id="latestHeightStat">–</strong></div>
+        <div class="stat-pill"><span>📝</span><strong id="totalEntriesStat">0</strong></div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title" id="actionsSectionTitle">✨ Lisää merkintä napista</div>
+        <button class="soft-btn compact" id="addNewBtnHeader" type="button"><span>➕</span><span id="addNewBtnHeaderText">Lisää nappi</span></button>
+      </div>
+      <div class="actions-grid" id="actionsGrid">
+        <div class="action-tile"><button class="action-btn btn-fever" id="feverBtn" type="button"><span class="emoji">🌡️</span><span class="label" id="feverBtnLabel">Kuume</span><span class="sub-hint" id="feverBtnHint">Syötä lämpötila</span></button></div>
+        <div class="action-tile"><button class="action-btn btn-weight" id="weightBtn" type="button"><span class="emoji">⚖️</span><span class="label" id="weightBtnLabel">Paino</span><span class="sub-hint" id="weightBtnHint">Syötä kg</span></button></div>
+        <div class="action-tile"><button class="action-btn btn-height" id="heightBtn" type="button"><span class="emoji">📏</span><span class="label" id="heightBtnLabel">Pituus</span><span class="sub-hint" id="heightBtnHint">Syötä cm</span></button></div>
+      </div>
+    </section>
+
+    <section class="card" id="graphCard">
+      <div class="card-header">
+        <div class="card-title" id="graphCardTitle">📈 Seurantagraafi</div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="filter-pills" id="rangeFilters">
+            <button class="filter-pill" data-range="24h">24 h</button>
+            <button class="filter-pill" data-range="48h">48 h</button>
+            <button class="filter-pill" data-range="7d" id="range7dBtn">7 pv</button>
+            <button class="filter-pill active" data-range="all" id="rangeAllBtn">Kaikki</button>
+          </div>
+          <button class="soft-btn compact" id="fullscreenChartBtn" type="button"><span>⛶</span><span id="fullscreenBtnText">Koko näyttö</span></button>
+          <button class="exit-fs-btn" id="exitFullscreenChartBtn" type="button"><span>↩️</span><span id="exitFullscreenBtnText">Palaa norminäkymään</span></button>
+        </div>
+      </div>
+      <div class="graph-controls">
+        <div class="series-toggles">
+          <label class="series-lbl on-fever" id="lblToggleFever"><input type="checkbox" id="toggleFever" checked /><span id="toggleFeverText">🌡️ Kuume (°C)</span></label>
+          <label class="series-lbl on-weight" id="lblToggleWeight"><input type="checkbox" id="toggleWeight" checked /><span id="toggleWeightText">⚖️ Paino (kg)</span></label>
+          <label class="series-lbl on-height" id="lblToggleHeight"><input type="checkbox" id="toggleHeight" checked /><span id="toggleHeightText">📏 Pituus (cm)</span></label>
+          <label class="series-lbl on-symptoms" id="lblToggleSymptoms"><input type="checkbox" id="toggleSymptoms" checked /><span id="toggleSymptomsText">😊 Oireet &amp; lääkkeet</span></label>
+        </div>
+      </div>
+      <div class="chart-wrapper" id="chartWrapper">
+        <div id="chartTooltip" class="chart-tooltip"></div>
+        <div id="chartArea"></div>
+      </div>
+      <div class="chart-legend" id="chartLegend"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title" id="rxSectionTitle">💊 Resepti, annostus ja lääkehälytys</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="soft-btn compact" id="testAlarmSoundBtn" type="button"><span>🔔</span><span id="testAlarmSoundText">Testaa ääni</span></button>
+          <button class="soft-btn compact" id="addRxBtn" type="button"><span>➕</span><span id="addRxBtnText">Lisää resepti / hälytys</span></button>
+        </div>
+      </div>
+      <div class="rx-list" id="rxList"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title" id="historySectionTitle">🕒 Tapahtumaloki</div>
+        <span style="font-size:0.82rem; color:var(--muted); font-weight:700;" id="historyCountLabel"></span>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+    <section class="card">
+      <div class="data-actions">
+        <div class="btn-group">
+          <button class="soft-btn" id="exportJsonBtn" type="button"><span>💾</span><span id="exportJsonText">Tallenna JSON</span></button>
+          <button class="soft-btn" id="importJsonBtn" type="button"><span>📂</span><span id="importJsonText">Lataa JSON</span></button>
+          <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;" />
+        </div>
+        <button class="soft-btn danger" id="clearAllBtn" type="button"><span>🗑️</span><span id="clearAllText">Tyhjennä tiedot</span></button>
+      </div>
+    </section>
+
+    <section class="card drive-card">
+      <div class="card-header">
+        <div class="card-title" id="driveSectionTitle">☁️ Valinnainen: Jaettu Google Drive -tietokanta</div>
+        <span class="drive-pill" id="driveStatusPill">⚪ Ei yhdistetty</span>
+      </div>
+      <div class="drive-box">
+        <div>
+          <div style="font-size:0.9rem;"><strong id="driveFileLabelText">Tiedosto:</strong> <span id="driveFileNameText">Ei valittua Drive-tiedostoa</span></div>
+          <div style="font-size:0.81rem; color:var(--muted); margin-top:2px;" id="driveSyncDetailText"></div>
+        </div>
+        <div class="drive-auto">
+          <span id="driveAutoSyncLabel">🔄 Automaattisynkronointi</span>
+          <label class="switch"><input type="checkbox" id="driveAutoSyncToggle" checked /><span class="slider-sw"></span></label>
+        </div>
+      </div>
+      <div class="drive-row">
+        <button class="primary-btn" id="driveAuthBtn" type="button" style="padding:9px 16px; font-size:0.9rem;">🔑 Kirjaudu Googlella</button>
+        <button class="soft-btn" id="driveCreateFileBtn" type="button" disabled><span>➕</span><span id="driveCreateFileText">Luo uusi tietokanta Driveen</span></button>
+        <button class="soft-btn" id="drivePickFileBtn" type="button" disabled><span>📂</span><span id="drivePickFileText">Valitse jaettu tiedosto Drivestä</span></button>
+        <button class="soft-btn" id="driveSyncNowBtn" type="button" disabled><span>🔄</span><span id="driveSyncNowText">Synkronoi nyt</span></button>
+        <button class="soft-btn" id="driveShareBtn" type="button" disabled><span>👥</span><span id="driveShareText">Jaa toisille</span></button>
+        <button class="soft-btn compact" id="driveDisconnectBtn" type="button" style="display:none;"><span>🔌</span><span id="driveDisconnectText">Irrota tiedosto</span></button>
+      </div>
+      <div class="drive-footer">
+        <button class="soft-btn compact" id="driveConfigBtn" type="button"><span>⚙️</span><span id="driveConfigBtnText">API-asetukset</span></button>
+        <button class="soft-btn compact" id="driveInfoBtn" type="button"><span>ℹ️</span><span id="driveInfoBtnText">Ohjeet tietokantatiedoston tekemiseen</span></button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-backdrop" id="feverModal"><div class="modal-card">
+    <div class="modal-title" id="feverModalTitle">🌡️ Mittaa kuume</div>
+    <div class="modal-desc" id="feverModalDesc"></div>
+    <div class="measure-box" id="feverDisplayBox">
+      <div class="measure-row">
+        <button class="step-btn" id="tempMinusBtn" type="button">−</button>
+        <div class="measure-val" id="feverValueText">37.5 °C</div>
+        <button class="step-btn" id="tempPlusBtn" type="button">+</button>
+      </div>
+      <span class="status-pill" id="feverStatusPill"></span>
+    </div>
+    <input type="range" id="tempSlider" class="range-slider" style="accent-color:#ff6b6b;" min="35.0" max="42.0" step="0.1" value="37.5" />
+    <div class="quick-chips" id="quickTemps">
+      <button class="quick-chip" type="button" data-val="36.6">36.6 °C</button><button class="quick-chip" type="button" data-val="37.5">37.5 °C</button>
+      <button class="quick-chip" type="button" data-val="38.0">38.0 °C</button><button class="quick-chip" type="button" data-val="38.5">38.5 °C</button>
+      <button class="quick-chip" type="button" data-val="39.0">39.0 °C</button><button class="quick-chip" type="button" data-val="39.5">39.5 °C</button>
+    </div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelFeverBtn" type="button" style="justify-content:center;">Peruuta</button>
+      <button class="primary-btn fever-save" id="saveFeverBtn" type="button">Tallenna</button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="weightModal"><div class="modal-card">
+    <div class="modal-title" id="weightModalTitle">⚖️ Merkitse paino</div>
+    <div class="modal-desc" id="weightModalDesc"></div>
+    <div class="measure-box" style="background:linear-gradient(135deg,#f0f9ff,#e6f4ff); border-color:#bae6fd;">
+      <div class="measure-row">
+        <button class="step-btn" id="weightMinusBtn" type="button">−</button>
+        <div class="measure-val" id="weightValueText" style="color:#0369a1;">15.0 kg</div>
+        <button class="step-btn" id="weightPlusBtn" type="button">+</button>
+      </div>
+      <span class="status-pill" id="weightModalPill" style="background:#e0f2fe; color:#0369a1;">kg</span>
+    </div>
+    <input type="range" id="weightSlider" class="range-slider" style="accent-color:#0284c7;" min="2.0" max="80.0" step="0.1" value="15.0" />
+    <div class="form-group">
+      <label class="form-label" for="weightExactInput" id="weightExactLabel"></label>
+      <input type="number" id="weightExactInput" class="text-input" min="1" max="150" step="0.1" value="15.0" />
+    </div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelWeightBtn" type="button" style="justify-content:center;">Peruuta</button>
+      <button class="primary-btn" id="saveWeightBtn" type="button">Tallenna</button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="heightModal"><div class="modal-card">
+    <div class="modal-title" id="heightModalTitle">📏 Merkitse pituus</div>
+    <div class="modal-desc" id="heightModalDesc"></div>
+    <div class="measure-box" style="background:linear-gradient(135deg,#f5f3ff,#ede9fe); border-color:#ddd6fe;">
+      <div class="measure-row">
+        <button class="step-btn" id="heightMinusBtn" type="button">−</button>
+        <div class="measure-val" id="heightValueText" style="color:#6d28d9;">100.0 cm</div>
+        <button class="step-btn" id="heightPlusBtn" type="button">+</button>
+      </div>
+      <span class="status-pill" id="heightModalPill" style="background:#ede9fe; color:#6d28d9;">cm</span>
+    </div>
+    <input type="range" id="heightSlider" class="range-slider" style="accent-color:#7c3aed;" min="40.0" max="185.0" step="0.5" value="100.0" />
+    <div class="form-group">
+      <label class="form-label" for="heightExactInput" id="heightExactLabel"></label>
+      <input type="number" id="heightExactInput" class="text-input" min="30" max="220" step="0.1" value="100.0" />
+    </div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelHeightBtn" type="button" style="justify-content:center;">Peruuta</button>
+      <button class="primary-btn" id="saveHeightBtn" type="button">Tallenna</button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="editBtnModal"><div class="modal-card">
+    <div class="modal-title" id="editBtnTitle">✏️</div>
+    <div class="modal-desc" id="editBtnDesc"></div>
+    <div class="form-group">
+      <label class="form-label" for="editBtnNameInput" id="editBtnNameLabel"></label>
+      <input type="text" id="editBtnNameInput" class="text-input" maxlength="24" />
+    </div>
+    <div class="form-group">
+      <label class="form-label"><span id="editBtnEmojiLabel"></span> (<span id="selectedEmojiPreview">💊</span>)</label>
+      <div class="emoji-grid" id="emojiPickerGrid"></div>
+    </div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelEditBtn" type="button" style="justify-content:center;">Peruuta</button>
+      <button class="primary-btn" id="saveEditBtn" type="button">Tallenna</button>
+    </div>
+    <div class="del-row" id="deleteBtnRow" style="display:none;">
+      <button class="soft-btn danger" id="deleteCustomBtn" type="button" style="width:100%; justify-content:center;"><span>🗑️</span><span id="deleteCustomBtnText"></span></button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="patientModal"><div class="modal-card">
+    <div class="modal-title" id="patientModalTitle">👶</div>
+    <div class="modal-desc" id="patientModalDesc"></div>
+    <div class="form-group">
+      <label class="form-label" for="patientNameInput" id="patientNameLabel"></label>
+      <input type="text" id="patientNameInput" class="text-input" maxlength="28" />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="patientDobInput" id="patientDobLabel"></label>
+      <input type="date" id="patientDobInput" class="text-input" />
+    </div>
+    <div class="form-group">
+      <label class="form-label"><span id="patientAvatarLabel"></span> (<span id="selectedAvatarPreview">🧸</span>)</label>
+      <div class="emoji-grid" id="avatarPickerGrid" style="max-height:115px;"></div>
+    </div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelPatientBtn" type="button" style="justify-content:center;">Peruuta</button>
+      <button class="primary-btn" id="savePatientBtn" type="button">Tallenna</button>
+    </div>
+    <div class="del-row" id="deletePatientRow" style="display:none;">
+      <button class="soft-btn danger" id="deletePatientBtn" type="button" style="width:100%; justify-content:center;"><span>🗑️</span><span id="deletePatientBtnText"></span></button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="rxModal"><div class="modal-card">
+    <div class="modal-title" id="rxModalTitle">💊</div>
+    <div class="modal-desc" id="rxModalDesc"></div>
+    <div class="form-group"><label class="form-label" for="rxMedInput" id="rxMedLabel"></label><input type="text" id="rxMedInput" class="text-input" maxlength="40" /></div>
+    <div class="form-group"><label class="form-label" for="rxDosageInput" id="rxDosageLabel"></label><textarea id="rxDosageInput" class="textarea-input"></textarea></div>
+    <div class="form-group form-row-2">
+      <div><label class="form-label" for="rxDurationDaysInput" id="rxDurationLabel"></label><input type="number" id="rxDurationDaysInput" class="text-input" min="0" max="365" /></div>
+      <div><label class="form-label" for="rxStartDateInput" id="rxStartDateLabel"></label><input type="date" id="rxStartDateInput" class="text-input" /></div>
+    </div>
+    <div class="quick-chips" style="justify-content:flex-start; margin-top:-6px; margin-bottom:12px;">
+      <button type="button" class="quick-chip rx-dur-chip" data-days="5">5 vrk</button>
+      <button type="button" class="quick-chip rx-dur-chip" data-days="7">7 vrk</button>
+      <button type="button" class="quick-chip rx-dur-chip" data-days="10">10 vrk</button>
+      <button type="button" class="quick-chip rx-dur-chip" data-days="14">14 vrk</button>
+      <button type="button" class="quick-chip rx-dur-chip" data-days="0" id="rxDurOngoingChip"></button>
+    </div>
+    <div class="form-group">
+      <label class="form-label" id="rxAlarmGroupLabel"></label>
+      <div style="display:flex; align-items:center; justify-content:space-between; background:#f8faff; padding:9px 13px; border-radius:14px; border:2px solid var(--border); margin-bottom:10px;">
+        <span style="font-weight:800; font-size:0.9rem;" id="rxAlarmEnabledText"></span>
+        <label class="switch"><input type="checkbox" id="rxAlarmEnabled" checked /><span class="slider-sw"></span></label>
+      </div>
+      <div id="rxAlarmTimeBox">
+        <label class="form-label" for="rxTimesPerDayInput" id="rxTimesPerDayLabel"></label>
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:10px;">
+          <input type="number" id="rxTimesPerDayInput" class="text-input" min="1" max="12" value="1" style="width:84px;" />
+          <button type="button" class="quick-chip rx-freq-chip" data-freq="1">1x</button>
+          <button type="button" class="quick-chip rx-freq-chip" data-freq="2">2x</button>
+          <button type="button" class="quick-chip rx-freq-chip" data-freq="3">3x</button>
+          <button type="button" class="quick-chip rx-freq-chip" data-freq="4">4x</button>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <label class="form-label" style="margin-bottom:0;" id="rxAlarmTimesLabel"></label>
+          <button type="button" class="quick-chip" id="rxRedistributeBtn" style="font-size:0.78rem; padding:4px 9px;"></button>
+        </div>
+        <div class="rx-times-grid" id="rxTimesGrid"></div>
+        <div class="quick-chips" style="justify-content:flex-start; margin-top:10px; margin-bottom:2px;">
+          <button type="button" class="quick-chip rx-quick-hours" data-hours="0.0167" id="rxQuick1m"></button>
+          <button type="button" class="quick-chip rx-quick-hours" data-hours="4">+4 h</button>
+          <button type="button" class="quick-chip rx-quick-hours" data-hours="6">+6 h</button>
+          <button type="button" class="quick-chip rx-quick-hours" data-hours="8">+8 h</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelRxBtn" type="button" style="justify-content:center;">Peruuta</button>
+      <button class="primary-btn" id="saveRxBtn" type="button">Tallenna</button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="alarmRingModal"><div class="modal-card alarm-ring-card">
+    <div class="alarm-ring-icon">⏰</div>
+    <div class="modal-title" style="justify-content:center;" id="alarmRingTitle"></div>
+    <div id="alarmRingBody" style="margin:12px 0 18px; font-weight:700;"></div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="snoozeAlarmBtn" type="button" style="justify-content:center;"></button>
+      <button class="primary-btn" id="ackAlarmLogBtn" type="button"></button>
+    </div>
+    <div style="margin-top:10px;"><button class="soft-btn compact" id="dismissAlarmBtn" type="button" style="width:100%; justify-content:center;"></button></div>
+  </div></div>
+
+  <div class="modal-backdrop" id="confirmClearModal"><div class="modal-card">
+    <div class="modal-title" id="confirmClearTitle"></div>
+    <div class="modal-desc" id="confirmClearDesc"></div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="confirmClearNoBtn" type="button" style="justify-content:center;"></button>
+      <button class="primary-btn danger-save" id="confirmClearYesBtn" type="button"></button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="driveConfigModal"><div class="modal-card">
+    <div class="modal-title" id="driveConfigTitle"></div>
+    <div class="modal-desc" id="driveConfigDesc"></div>
+    <div class="form-group"><label class="form-label" for="driveClientIdInput">Google OAuth 2.0 Client ID</label><input type="text" id="driveClientIdInput" class="text-input" placeholder="1234567890-abc....apps.googleusercontent.com" /></div>
+    <div class="form-group"><label class="form-label" for="driveApiKeyInput">Google API Key (Picker API)</label><input type="text" id="driveApiKeyInput" class="text-input" placeholder="AIzaSy..." /></div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="cancelDriveConfigBtn" type="button" style="justify-content:center;"></button>
+      <button class="primary-btn" id="saveDriveConfigBtn" type="button"></button>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="driveInfoModal"><div class="modal-card">
+    <div class="modal-title" id="driveInfoTitle"></div>
+    <div class="modal-desc" id="driveInfoDesc"></div>
+    <div class="guide-steps" id="driveInfoSteps"></div>
+    <button class="primary-btn" id="closeDriveInfoBtn" type="button" style="width:100%;"></button>
+  </div></div>
+
+  <div class="modal-backdrop" id="driveShareModal"><div class="modal-card">
+    <div class="modal-title" id="driveShareTitle"></div>
+    <div class="modal-desc" id="driveShareDesc"></div>
+    <div class="guide-steps" id="driveShareSteps"></div>
+    <div class="modal-actions split">
+      <button class="soft-btn" id="closeDriveShareBtn" type="button" style="justify-content:center;"></button>
+      <button class="primary-btn" id="openInDriveBtn" type="button"></button>
+    </div>
+  </div></div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const DEFAULT_GOOGLE_CLIENT_ID = "";
+      const DEFAULT_GOOGLE_API_KEY = "";
+
+      const STORAGE_KEY = "pikku_potilas_data_v2";
+      const LEGACY_KEY = "pikku_potilas_data_v1";
+      const DRIVE_CFG_KEY = "pikku_potilas_gdrive_v1";
+      const LANG_KEY = "pikku_potilas_lang_v1";
+      const $ = (id) => document.getElementById(id);
+
+      const I18N = {
+        fi: {
+          pageTitle: "Pikku Potilas – Sairauden- ja kasvunseuranta",
+          weekdays: ["Sunnuntai", "Maanantai", "Tiistai", "Keskiviikko", "Torstai", "Perjantai", "Lauantai"],
+          subtitle: "Sairauden- ja kasvunseuranta",
+          editPatientBtn: "✏️ Muokkaa potilasta",
+          addPatientTab: "Lisää potilas",
+          ageLabel: "Ikä",
+          ageDays: (d) => `${d} pv`,
+          ageMonths: (m) => `${m} kk`,
+          ageYearsMonths: (y, m) => (m > 0 ? `${y} v ${m} kk` : `${y} v`),
+          actionsTitle: "✨ Lisää merkintä napista",
+          addButton: "Lisää nappi",
+          tapToLog: "Napauta merkintään",
+          fever: "Kuume", feverHint: "Syötä lämpötila",
+          weight: "Paino", weightHint: "Syötä kg",
+          height: "Pituus", heightHint: "Syötä cm",
+          graphTitle: (n) => `📈 Seurantagraafi – ${n}`,
+          range7d: "7 pv", rangeAll: "Kaikki",
+          fullscreen: "Koko näyttö", exitFullscreen: "Palaa norminäkymään",
+          toggleFever: "🌡️ Kuume (°C)", toggleWeight: "⚖️ Paino (kg)", toggleHeight: "📏 Pituus (cm)", toggleSymptoms: "😊 Oireet & lääkkeet",
+          legendFever: "Kuume (vasen °C)", legendWeight: "Paino (oikea kg)", legendHeight: "Pituus (oikea cm)", legendThreshold: "Kuumelinja 37,5 °C", legendDose: "💊 Tuleva lääke",
+          chartFuture: "TULEVAISUUS →", chartEvents: "MERKINNÄT",
+          chartEmptyTitle: "Ei näytettäviä merkintöjä valituilla suodattimilla",
+          chartEmptyDesc: "Lisää kuume, paino, pituus, oire tai lääkehälytys, niin graafi piirtyy tähän!",
+          rxSectionTitle: "💊 Resepti, annostus ja lääkehälytys",
+          testSound: "Testaa ääni", addRx: "Lisää resepti / hälytys",
+          noRxYet: "Ei vielä kirjattuja reseptejä tai hälytyksiä. Lisää ohje yllä olevasta napista! 💊",
+          perDaySuffix: "x/vrk", nextAlarm: "Seuraava:", alarmOff: "Hälytys pois päältä",
+          courseDays: (d) => `Kuuri ${d} vrk`, courseDaysLeft: (d) => `jäljellä ${d} vrk`, courseEnded: "Kuuri päättynyt", courseOngoing: "Jatkuva",
+          edit: "Muokkaa",
+          historyTitle: "🕒 Tapahtumaloki", historyCount: (n) => (n > 0 ? `Yhteensä ${n} merkintää` : ""),
+          noEntriesYet: (n) => `Ei vielä merkintöjä potilaalle ${n}. Paina yllä olevaa nappia aloittaaksesi! 🌟`,
+          saveJson: "Tallenna JSON", loadJson: "Lataa JSON", clearData: "Tyhjennä tiedot",
+          driveTitle: "☁️ Valinnainen: Jaettu Google Drive -tietokanta",
+          driveFileLabel: "Tiedosto:", driveNoFile: "Ei valittua Drive-tiedostoa (tiedot tallentuvat selaimeen)",
+          driveAutoSync: "🔄 Automaattisynkronointi",
+          driveLogin: "🔑 Kirjaudu Googlella", driveLoggedIn: "🔓 Google yhdistetty (Uudista)",
+          driveCreate: "Luo uusi tietokanta Driveen", drivePick: "Valitse jaettu tiedosto Drivestä",
+          driveSyncNow: "Synkronoi nyt", driveShare: "Jaa toisille", driveDisconnect: "Irrota tiedosto",
+          driveApiSettings: "API-asetukset", driveInfoBtn: "Ohjeet tietokantatiedoston tekemiseen",
+          driveStatusNone: "⚪ Paikallinen tallennus", driveStatusConnected: "🟢 Yhdistetty & synkronoitu",
+          driveStatusSyncing: "🔵 Synkronoidaan...", driveStatusLoggedOnly: "🟡 Kirjautunut (valitse tiedosto)",
+          driveStatusRemembered: "🟡 Tiedosto muistissa (kirjaudu)", driveStatusError: "🔴 Synkronointivirhe",
+          driveHintDefault: "Halutessasi voit jakaa tiedot perheen kesken Google Drivessä. Ilman kirjautumista tiedot pysyvät selaimessa.",
+          driveHintNeedKeys: "Jos haluat käyttää Drive-jakoa, syötä Client ID ja API Key (⚙️ API-asetukset). Muuten sovellus toimii suoraan paikallisesti.",
+          driveHintRemembered: "Paina 'Kirjaudu Googlella' jatkaaksesi synkronointia.",
+          driveHintLastSync: (t) => `Viimeisin pilvipäivitys: ${t}`,
+          cancel: "Peruuta", save: "Tallenna", close: "Sulje", yes: "Kyllä", no: "Ei",
+          feverModalTitle: "🌡️ Mittaa kuume", feverModalDesc: "Valitse mitattu lämpötila. Aikaleima tallentuu automaattisesti!",
+          tempNormal: "Normaali lämpö 😊", tempMild: "Lämpöä 🤒", tempHigh: "Kuumetta 🔥",
+          weightModalTitle: "⚖️ Merkitse paino", weightModalDesc: "Syötä paino (kg). Viimeisin mittaus jatkuu graafilla tulevaisuuteen.",
+          weightModalPill: "Painomittaus (kg)", weightExactLabel: "Tai kirjoita tarkka paino (kg)",
+          heightModalTitle: "📏 Merkitse pituus", heightModalDesc: "Syötä pituus (cm). Viimeisin mittaus jatkuu graafilla tulevaisuuteen.",
+          heightModalPill: "Pituusmittaus (cm)", heightExactLabel: "Tai kirjoita tarkka pituus (cm)",
+          addBtnModalTitle: "➕ Lisää uusi nappi", addBtnModalDesc: "Anna uudelle napille nimi ja valitse hymiö.",
+          editBtnModalTitle: "✏️ Muokkaa painiketta", editBtnModalDesc: "Vaihda nimi ja hymiö tai poista painike.",
+          btnNameLabel: "Painikkeen nimi", chooseIconLabel: "Valitse kuvake", deleteBtnText: "Poista tämä nappi",
+          addPatientTitle: "➕ Lisää uusi potilas", editPatientTitle: "✏️ Muokkaa potilasta",
+          patientModalDesc: "Jokaisella potilaalla on oma välilehti, graafi, merkinnät ja reseptit.",
+          patientNameLabel: "Potilaan nimi", patientDobLabel: "Syntymäpäivämäärä (iän laskemiseksi)",
+          chooseAvatarLabel: "Valitse hahmo", deletePatientText: "Poista tämä potilas välilehtineen",
+          addRxTitle: "💊 Lisää resepti ja hälytys", editRxTitle: "✏️ Muokkaa reseptiä ja hälytystä",
+          rxModalDesc: "Kirjoita annostusohje, kuurin kesto ja toistuvat hälytysajat.",
+          rxMedLabel: "Lääkkeen nimi", rxMedPlaceholder: "Esim. Panadol 24 mg/ml tai Amorion",
+          rxDosageLabel: "Reseptin annostusohje", rxDosagePlaceholder: "Esim. 5 ml suun kautta 2 kertaa vuorokaudessa.",
+          rxDurationLabel: "Kuurin kesto (vrk)", rxDurationPlaceholder: "0 = jatkuva", rxStartDateLabel: "Kuurin aloituspäivä",
+          rxAlarmGroupLabel: "Lääkehälytys", rxAlarmEnabledText: "⏰ Hälytys käytössä",
+          rxTimesPerDayLabel: "Montako kertaa vuorokaudessa", rxAlarmTimesLabel: "Hälytysajat",
+          rxRedistribute: "🔄 Jaa tasaisesti", rxQuick1m: "+1 min (testi)", alarmSlotLabel: (i) => `Hälytys ${i}`,
+          alarmRingTitle: "Lääkehälytys!", snooze10: "Siirrä 10 min", ackAndLog: "✅ Otettu (Kirjaa)", dismissAlarm: "Kuittaa ja jatka ajastusta",
+          clearTitle: "🗑️ Tyhjennetäänkö tiedot?",
+          clearDesc: (n) => `Kaikki potilaan "${n}" tallennetut mittaukset, oiremerkinnät ja reseptit poistetaan.`,
+          driveConfigTitle: "⚙️ Google Drive API -asetukset",
+          driveConfigDesc: "Valinnainen GitHub Pages -jakoon: syötä Google Cloud Console -projektisi OAuth Client ID ja API Key.",
+          driveInfoTitle: "ℹ️ Ohjeet tietokantatiedoston tekemiseen",
+          driveInfoDesc: "Tiedoston käyttö on täysin valinnaista. Jos haluat jakaa tiedot perheen kesken Google Drivessä:",
+          driveInfoSteps: `
+            <div><div class="guide-step-title">1. Google Cloud -tunnukset (kerran)</div>Luo ilmainen projekti Google Cloud Consolessa ja ota käyttöön <strong>Google Drive API</strong> sekä <strong>Google Picker API</strong>. Lisää OAuth-asetuksiin GitHub Pages -juuriosoitteesi (esim. https://tunnus.github.io) ja luo Web OAuth Client ID sekä API Key.</div>
+            <div><div class="guide-step-title">2. Tietokantatiedoston luonti</div>Kirjaudu Googlella alareunasta ja paina <strong>➕ Luo uusi tietokanta Driveen</strong>.</div>
+            <div><div class="guide-step-title">3. Jakaminen muille</div>Paina <strong>👥 Jaa toisille</strong> ja anna Drivessä toiselle käyttäjälle <strong>Muokkaaja (Editor)</strong> -oikeus.</div>
+            <div><div class="guide-step-title">4. Toisen käyttäjän yhdistäminen</div>Toinen käyttäjä kirjautuu samalla sivulla Googlella ja painaa <strong>📂 Valitse jaettu tiedosto Drivestä</strong> (*Jaettu kanssani*).</div>
+          `,
+          driveShareTitle: "👥 Jaa tietokanta toisille",
+          driveShareDesc: "Näin jaat Google Drive -tietokantatiedoston haluamillesi käyttäjille:",
+          driveShareSteps: `
+            <div><strong>1.</strong> Avaa tiedosto Google Drivessä alla olevasta napista.</div>
+            <div><strong>2.</strong> Klikkaa Drivessä <strong>Jaa (Share)</strong> ja lisää toinen Gmail <strong>Muokkaaja (Editor)</strong> -roolilla.</div>
+            <div><strong>3.</strong> Lähetä tämän sovelluksen osoite toiselle käyttäjälle.</div>
+            <div><strong>4.</strong> Hän kirjautuu Googlella ja valitsee tiedoston <em>Jaettu kanssani</em> -välilehdeltä!</div>
+          `,
+          openInDrive: "Avaa Google Drivessä ↗", gotIt: "Selvä!", clockAt: "klo",
+          futureDoseTip: (med, dt) => `💊 Tuleva lääke: ${med} • ${dt}`
+        },
+        en: {
+          pageTitle: "Little Patient – Illness & Growth Tracker",
+          weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+          subtitle: "Illness & Growth Tracker",
+          editPatientBtn: "✏️ Edit patient",
+          addPatientTab: "Add patient",
+          ageLabel: "Age",
+          ageDays: (d) => `${d} d`,
+          ageMonths: (m) => `${m} mo`,
+          ageYearsMonths: (y, m) => (m > 0 ? `${y} y ${m} mo` : `${y} y`),
+          actionsTitle: "✨ Tap a button to log",
+          addButton: "Add button",
+          tapToLog: "Tap to log",
+          fever: "Fever", feverHint: "Enter temperature",
+          weight: "Weight", weightHint: "Enter kg",
+          height: "Height", heightHint: "Enter cm",
+          graphTitle: (n) => `📈 Tracking Chart – ${n}`,
+          range7d: "7 d", rangeAll: "All",
+          fullscreen: "Fullscreen", exitFullscreen: "Back to normal view",
+          toggleFever: "🌡️ Fever (°C)", toggleWeight: "⚖️ Weight (kg)", toggleHeight: "📏 Height (cm)", toggleSymptoms: "😊 Symptoms & meds",
+          legendFever: "Fever (left °C)", legendWeight: "Weight (right kg)", legendHeight: "Height (right cm)", legendThreshold: "Fever line 37.5 °C", legendDose: "💊 Upcoming dose",
+          chartFuture: "FUTURE →", chartEvents: "EVENTS",
+          chartEmptyTitle: "No entries to display for selected filters",
+          chartEmptyDesc: "Log a fever, weight, height, symptom, or medication alarm to see the chart!",
+          rxSectionTitle: "💊 Prescription, Dosage & Med Alarms",
+          testSound: "Test sound", addRx: "Add prescription / alarm",
+          noRxYet: "No prescriptions or alarms yet. Add dosage notes above! 💊",
+          perDaySuffix: "x/day", nextAlarm: "Next:", alarmOff: "Alarm off",
+          courseDays: (d) => `${d}-day course`, courseDaysLeft: (d) => `${d} d left`, courseEnded: "Course finished", courseOngoing: "Ongoing",
+          edit: "Edit",
+          historyTitle: "🕒 Event Log", historyCount: (n) => (n > 0 ? `Total ${n} entries` : ""),
+          noEntriesYet: (n) => `No entries yet for ${n}. Tap a button above to start! 🌟`,
+          saveJson: "Save JSON", loadJson: "Load JSON", clearData: "Clear data",
+          driveTitle: "☁️ Optional: Shared Google Drive Database",
+          driveFileLabel: "File:", driveNoFile: "No Drive file selected (saved locally in browser)",
+          driveAutoSync: "🔄 Auto-sync",
+          driveLogin: "🔑 Sign in with Google", driveLoggedIn: "🔓 Google connected (Refresh)",
+          driveCreate: "Create new database on Drive", drivePick: "Select shared file from Drive",
+          driveSyncNow: "Sync now", driveShare: "Share with others", driveDisconnect: "Disconnect file",
+          driveApiSettings: "API settings", driveInfoBtn: "How to create a database file",
+          driveStatusNone: "⚪ Local storage", driveStatusConnected: "🟢 Connected & synced",
+          driveStatusSyncing: "🔵 Syncing...", driveStatusLoggedOnly: "🟡 Signed in (choose file)",
+          driveStatusRemembered: "🟡 File remembered (sign in)", driveStatusError: "🔴 Sync error",
+          driveHintDefault: "Optional: sync across family devices via Google Drive. Without signing in, everything works locally.",
+          driveHintNeedKeys: "Optional for Drive sync: enter Client ID & API Key (⚙️ API settings). Otherwise the app works locally.",
+          driveHintRemembered: "Click 'Sign in with Google' to resume syncing.",
+          driveHintLastSync: (t) => `Last cloud sync: ${t}`,
+          cancel: "Cancel", save: "Save", close: "Close", yes: "Yes", no: "No",
+          feverModalTitle: "🌡️ Log Fever", feverModalDesc: "Select measured temperature. Timestamp is saved automatically!",
+          tempNormal: "Normal temp 😊", tempMild: "Elevated 🤒", tempHigh: "Fever 🔥",
+          weightModalTitle: "⚖️ Log Weight", weightModalDesc: "Enter weight (kg). Latest measurement extends into the future on the chart.",
+          weightModalPill: "Weight measurement (kg)", weightExactLabel: "Or enter exact weight (kg)",
+          heightModalTitle: "📏 Log Height", heightModalDesc: "Enter height (cm). Latest measurement extends into the future on the chart.",
+          heightModalPill: "Height measurement (cm)", heightExactLabel: "Or enter exact height (cm)",
+          addBtnModalTitle: "➕ Add New Button", addBtnModalDesc: "Give the new button a name and pick an emoji.",
+          editBtnModalTitle: "✏️ Edit Button", editBtnModalDesc: "Change name and emoji, or delete this button.",
+          btnNameLabel: "Button name", chooseIconLabel: "Choose icon", deleteBtnText: "Delete this button",
+          addPatientTitle: "➕ Add New Patient", editPatientTitle: "✏️ Edit Patient",
+          patientModalDesc: "Each patient has their own tab, chart, log entries, and prescriptions.",
+          patientNameLabel: "Patient name", patientDobLabel: "Date of birth (for age calculation)",
+          chooseAvatarLabel: "Choose avatar", deletePatientText: "Delete this patient & tab",
+          addRxTitle: "💊 Add Prescription & Alarm", editRxTitle: "✏️ Edit Prescription & Alarm",
+          rxModalDesc: "Enter dosage notes, course duration, and daily repeating alarm times.",
+          rxMedLabel: "Medication name", rxMedPlaceholder: "E.g. Ibuprofen 20 mg/ml or Amoxicillin",
+          rxDosageLabel: "Dosage instructions", rxDosagePlaceholder: "E.g. 5 ml orally twice a day.",
+          rxDurationLabel: "Course duration (days)", rxDurationPlaceholder: "0 = ongoing", rxStartDateLabel: "Course start date",
+          rxAlarmGroupLabel: "Medication Alarm", rxAlarmEnabledText: "⏰ Alarm enabled",
+          rxTimesPerDayLabel: "Times per day", rxAlarmTimesLabel: "Alarm times",
+          rxRedistribute: "🔄 Space evenly", rxQuick1m: "+1 min (test)", alarmSlotLabel: (i) => `Alarm ${i}`,
+          alarmRingTitle: "Medication Reminder!", snooze10: "Snooze 10 min", ackAndLog: "✅ Taken (Log it)", dismissAlarm: "Dismiss & schedule next",
+          clearTitle: "🗑️ Clear all data?",
+          clearDesc: (n) => `All logged measurements, symptoms, and prescriptions for "${n}" will be deleted.`,
+          driveConfigTitle: "⚙️ Google Drive API Settings",
+          driveConfigDesc: "Optional for GitHub Pages sharing: enter your Google Cloud Console OAuth Client ID and API Key.",
+          driveInfoTitle: "ℹ️ How to Create a Database File",
+          driveInfoDesc: "Using a file is completely optional. To share data across devices via Google Drive:",
+          driveInfoSteps: `
+            <div><div class="guide-step-title">1. Google Cloud Credentials (one-time)</div>Create a free project in Google Cloud Console and enable <strong>Google Drive API</strong> and <strong>Google Picker API</strong>. Add your GitHub Pages origin (e.g. https://username.github.io) to OAuth origins and create a Web OAuth Client ID + API Key.</div>
+            <div><div class="guide-step-title">2. Create the Database File</div>Sign in with Google at the bottom and click <strong>➕ Create new database on Drive</strong>.</div>
+            <div><div class="guide-step-title">3. Share with Others</div>Click <strong>👥 Share with others</strong> and grant <strong>Editor</strong> access in Google Drive.</div>
+            <div><div class="guide-step-title">4. Second User Connects</div>The other user signs in on the same page and clicks <strong>📂 Select shared file from Drive</strong> (<em>Shared with me</em>).</div>
+          `,
+          driveShareTitle: "👥 Share Database with Others",
+          driveShareDesc: "How to share your Google Drive database file with other users:",
+          driveShareSteps: `
+            <div><strong>1.</strong> Open the file in Google Drive using the button below.</div>
+            <div><strong>2.</strong> Click <strong>Share</strong> and add the other user's Gmail as an <strong>Editor</strong>.</div>
+            <div><strong>3.</strong> Send them this app's URL.</div>
+            <div><strong>4.</strong> They sign in with Google and select the file from <em>Shared with me</em>!</div>
+          `,
+          openInDrive: "Open in Google Drive ↗", gotIt: "Got it!", clockAt: "",
+          futureDoseTip: (med, dt) => `💊 Upcoming dose: ${med} • ${dt}`
+        }
+      };
+
+      const DEFAULT_BUTTONS = [
+        { id: "btn_0", name: "Särkylääke", emoji: "💊", updatedAt: 1 },
+        { id: "btn_1", name: "Vatsakipu", emoji: "😖", updatedAt: 1 },
+        { id: "btn_2", name: "Päänsärky", emoji: "🤯", updatedAt: 1 }
+      ];
+      const AVATAR_CHOICES = ["🧸","👶","👧","👦","🐻","🐰","🦊","🐼","🦁","🦄","🐶","🐱","🐸","🐥"];
+      const EMOJI_CHOICES = [
+        "💊","💉","🩹","🩺","🧴","💧","🍵","🍯","🧊","🌡️","🛁","🧼",
+        "😖","🤢","🤮","🤯","🤧","😷","🤒","🤕","😵","🥱","😴","😭",
+        "😢","🥶","🥵","😰","😮‍💨","🦷","👂","👀","🫁","🦴",
+        "🥤","🧃","🥛","🍎","🍌","🍓","🥣","🍞","🍦","🛏️","🧸",
+        "❤️","💛","💚","💙","💜","🌟","🌈","☀️","🦋","🐶","🐱","🦄","🏆","👏"
+      ];
+
+      let currentLang = "fi";
+      const t = (k, ...a) => {
+        const v = (I18N[currentLang] || I18N.fi)[k] ?? I18N.fi[k];
+        return typeof v === "function" ? v(...a) : v;
+      };
+
+      function createDefaultPatient(name = "Pikku potilas", avatar = "🧸", dob = "") {
+        return {
+          id: "pat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          name, avatar, dob, updatedAt: Date.now(),
+          buttons: JSON.parse(JSON.stringify(DEFAULT_BUTTONS)), entries: [], prescriptions: []
+        };
+      }
+
+      let state = {
+        activePatientId: null,
+        patients: [createDefaultPatient("Pikku potilas", "🧸", "")],
+        visibleSeries: { fever: true, weight: true, height: true, symptoms: true },
+        deletedIds: {}
+      };
+      state.activePatientId = state.patients[0].id;
+
+      let driveConfig = { clientId: DEFAULT_GOOGLE_CLIENT_ID, apiKey: DEFAULT_GOOGLE_API_KEY, fileId: "", fileName: "", autoSync: true };
+      let driveRuntime = { accessToken: null, tokenExpiresAt: 0, lastModifiedTime: null, isSyncing: false, pendingPush: false, pollTimer: null, pushDebounceTimer: null, tokenClient: null };
+
+      let currentRange = "all", isChartFullscreen = false, editingButtonIndex = null, selectedEditEmoji = "💊";
+      let editingPatientId = null, selectedAvatar = "🧸", editingRxId = null, modalRxTimes = ["19:00"], modalRxAutoSynced = true, ringingAlarmRef = null;
+      let currentTemp = 37.5, currentWeight = 15.0, currentHeight = 100.0, audioCtx = null, toastTimer = null;
+
+      const getActivePatient = () => {
+        let p = state.patients.find((x) => x.id === state.activePatientId);
+        if (!p) {
+          if (!state.patients.length) state.patients.push(createDefaultPatient());
+          p = state.patients[0];
+          state.activePatientId = p.id;
+        }
+        return p;
+      };
+
+      const escapeHtml = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+      const showToast = (msg) => {
+        $("toast").textContent = msg;
+        $("toast").classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600);
+      };
+
+      function ensureAudioContext() {
+        try {
+          if (!audioCtx) { const C = window.AudioContext || window.webkitAudioContext; if (C) audioCtx = new C(); }
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        } catch (e) {}
+      }
+      function playAlarmChime() {
+        try {
+          ensureAudioContext(); if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          [523.25,659.25,783.99,1046.5,523.25,659.25,783.99,1046.5].forEach((f, i) => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(f, now + i * 0.18);
+            g.gain.setValueAtTime(0.001, now + i * 0.18);
+            g.gain.exponentialRampToValueAtTime(0.18, now + i * 0.18 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.18 + 0.35);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(now + i * 0.18); osc.stop(now + i * 0.18 + 0.38);
+          });
+        } catch (e) {}
+      }
+
+      function saveToStorage(sync = true) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        if (sync && driveConfig.fileId && driveRuntime.accessToken && driveConfig.autoSync) scheduleDrivePush();
+      }
+      function saveDriveConfig() { try { localStorage.setItem(DRIVE_CFG_KEY, JSON.stringify(driveConfig)); } catch (e) {} }
+      function loadDriveConfig() {
+        try {
+          const p = JSON.parse(localStorage.getItem(DRIVE_CFG_KEY) || "null");
+          if (p && typeof p === "object") {
+            driveConfig.clientId = DEFAULT_GOOGLE_CLIENT_ID || String(p.clientId || "");
+            driveConfig.apiKey = DEFAULT_GOOGLE_API_KEY || String(p.apiKey || "");
+            driveConfig.fileId = String(p.fileId || "");
+            driveConfig.fileName = String(p.fileName || "");
+            driveConfig.autoSync = p.autoSync !== false;
+          }
+        } catch (e) {}
+      }
+
+      function sanitizeButtons(arr) {
+        return arr.filter((b) => b && typeof b === "object").map((b, i) => ({
+          id: String(b.id || `btn_${Date.now()}_${i}`),
+          name: String(b.name || "Merkintä").trim().slice(0, 24) || "Merkintä",
+          emoji: String(b.emoji || "⭐"),
+          updatedAt: typeof b.updatedAt === "number" ? b.updatedAt : Date.now()
+        }));
+      }
+      function sanitizeEntries(arr) {
+        return Array.isArray(arr) ? arr.filter((e) => e && e.timestamp && !isNaN(new Date(e.timestamp).getTime()) && ["fever","weight","height","symptom"].includes(e.type)) : [];
+      }
+      function sanitizeRx(arr) {
+        if (!Array.isArray(arr)) return [];
+        return arr.filter((r) => r && typeof r === "object" && r.medicine).map((r, i) => {
+          let times = Array.isArray(r.alarmTimes) ? r.alarmTimes.map(String).filter((x) => /^\d{2}:\d{2}$/.test(x)) : [];
+          if (!times.length && r.alarmTimeStr && /^\d{2}:\d{2}$/.test(String(r.alarmTimeStr))) times = [String(r.alarmTimeStr)];
+          const freq = Math.min(12, Math.max(1, Number(r.timesPerDay) || times.length || 1));
+          const dur = typeof r.durationDays === "number" && r.durationDays > 0 ? r.durationDays : null;
+          const start = typeof r.courseStartTs === "number" ? r.courseStartTs : null;
+          const end = dur && start ? start + dur * 86400000 : (typeof r.courseEndTs === "number" ? r.courseEndTs : null);
+          return {
+            id: String(r.id || `rx_${Date.now()}_${i}`), medicine: String(r.medicine).slice(0, 60), dosage: String(r.dosage || ""),
+            alarmEnabled: Boolean(r.alarmEnabled), timesPerDay: freq, alarmTimes: times,
+            alarmTargetTs: typeof r.alarmTargetTs === "number" ? r.alarmTargetTs : null,
+            durationDays: dur, courseStartTs: start, courseEndTs: end,
+            updatedAt: typeof r.updatedAt === "number" ? r.updatedAt : Date.now()
+          };
+        });
+      }
+      function normalizeDataObject(parsed) {
+        if (!parsed || typeof parsed !== "object") return null;
+        const d = parsed.data ? parsed.data : parsed;
+        const out = { activePatientId: null, patients: [], visibleSeries: { ...state.visibleSeries }, deletedIds: d.deletedIds && typeof d.deletedIds === "object" ? { ...d.deletedIds } : {} };
+        if (Array.isArray(d.patients) && d.patients.length) {
+          out.patients = d.patients.map((p, idx) => ({
+            id: String(p.id || `pat_${Date.now()}_${idx}`),
+            name: String(p.name || `Potilas ${idx + 1}`).trim().slice(0, 28) || `Potilas ${idx + 1}`,
+            avatar: String(p.avatar || AVATAR_CHOICES[idx % AVATAR_CHOICES.length]),
+            dob: typeof p.dob === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.dob) ? p.dob : "",
+            updatedAt: typeof p.updatedAt === "number" ? p.updatedAt : Date.now(),
+            buttons: Array.isArray(p.buttons) ? sanitizeButtons(p.buttons) : JSON.parse(JSON.stringify(DEFAULT_BUTTONS)),
+            entries: sanitizeEntries(p.entries), prescriptions: sanitizeRx(p.prescriptions)
+          }));
+          out.activePatientId = d.activePatientId && out.patients.some((p) => p.id === d.activePatientId) ? d.activePatientId : out.patients[0].id;
+        } else if (Array.isArray(d.entries)) {
+          const pat = createDefaultPatient(typeof d.patientName === "string" && d.patientName.trim() ? d.patientName : "Pikku potilas");
+          if (Array.isArray(d.buttons)) pat.buttons = sanitizeButtons(d.buttons);
+          pat.entries = sanitizeEntries(d.entries);
+          out.patients = [pat]; out.activePatientId = pat.id;
+        } else return null;
+        if (d.visibleSeries && typeof d.visibleSeries === "object") {
+          out.visibleSeries = { fever: d.visibleSeries.fever !== false, weight: d.visibleSeries.weight !== false, height: d.visibleSeries.height !== false, symptoms: d.visibleSeries.symptoms !== false };
+        }
+        return out;
+      }
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+          if (raw) { const n = normalizeDataObject(JSON.parse(raw)); if (n) state = n; }
+        } catch (e) {}
+      }
+
+      function mergeStates(local, remote) {
+        if (!remote || !Array.isArray(remote.patients)) return local;
+        const deletedIds = { ...(local.deletedIds || {}) };
+        Object.entries(remote.deletedIds || {}).forEach(([id, ts]) => { deletedIds[id] = Math.max(deletedIds[id] || 0, Number(ts) || 0); });
+        const alive = (id, u = 0) => !deletedIds[id] || u > deletedIds[id];
+        const pMap = new Map();
+        [...local.patients, ...remote.patients].forEach((p) => {
+          if (!alive(p.id, p.updatedAt || 0)) return;
+          if (!pMap.has(p.id)) { pMap.set(p.id, JSON.parse(JSON.stringify(p))); return; }
+          const cur = pMap.get(p.id);
+          if ((p.updatedAt || 0) > (cur.updatedAt || 0)) { cur.name = p.name; cur.avatar = p.avatar; cur.dob = p.dob || ""; cur.updatedAt = p.updatedAt; }
+          const bMap = new Map();
+          [...(cur.buttons || []), ...(p.buttons || [])].forEach((b) => { if (alive(b.id, b.updatedAt || 0) && (!bMap.has(b.id) || (b.updatedAt || 0) > (bMap.get(b.id).updatedAt || 0))) bMap.set(b.id, { ...b }); });
+          cur.buttons = Array.from(bMap.values());
+          const eMap = new Map();
+          [...(cur.entries || []), ...(p.entries || [])].forEach((e) => { if (alive(e.id, new Date(e.timestamp).getTime() || 0) && !eMap.has(e.id)) eMap.set(e.id, { ...e }); });
+          cur.entries = Array.from(eMap.values());
+          const rMap = new Map();
+          [...(cur.prescriptions || []), ...(p.prescriptions || [])].forEach((r) => { if (alive(r.id, r.updatedAt || 0) && (!rMap.has(r.id) || (r.updatedAt || 0) > (rMap.get(r.id).updatedAt || 0))) rMap.set(r.id, { ...r }); });
+          cur.prescriptions = Array.from(rMap.values());
+        });
+        let pats = Array.from(pMap.values()).filter((p) => alive(p.id, p.updatedAt || 0));
+        if (!pats.length) pats = [createDefaultPatient()];
+        return { activePatientId: pats.some((p) => p.id === local.activePatientId) ? local.activePatientId : pats[0].id, patients: pats, visibleSeries: { ...local.visibleSeries }, deletedIds };
+      }
+
+      // Google Drive Sync (Optional)
+      function updateDriveUI(kind = null, msg = null) {
+        const hasTok = Boolean(driveRuntime.accessToken && Date.now() < driveRuntime.tokenExpiresAt);
+        const hasFile = Boolean(driveConfig.fileId);
+        $("driveAutoSyncToggle").checked = driveConfig.autoSync;
+        $("driveFileNameText").textContent = hasFile ? (driveConfig.fileName || "Drive DB") : t("driveNoFile");
+        $("driveAuthBtn").textContent = hasTok ? t("driveLoggedIn") : t("driveLogin");
+        $("driveCreateFileBtn").disabled = !hasTok; $("drivePickFileBtn").disabled = !hasTok;
+        $("driveSyncNowBtn").disabled = !(hasTok && hasFile); $("driveShareBtn").disabled = !hasFile;
+        $("driveDisconnectBtn").style.display = hasFile ? "inline-flex" : "none";
+        const pill = $("driveStatusPill");
+        if (kind === "syncing") { pill.className = "drive-pill syncing"; pill.textContent = t("driveStatusSyncing"); }
+        else if (kind === "error") { pill.className = "drive-pill error"; pill.textContent = t("driveStatusError"); }
+        else if (hasTok && hasFile) { pill.className = "drive-pill connected"; pill.textContent = t("driveStatusConnected"); }
+        else if (hasTok) { pill.className = "drive-pill syncing"; pill.textContent = t("driveStatusLoggedOnly"); }
+        else if (hasFile) { pill.className = "drive-pill"; pill.textContent = t("driveStatusRemembered"); }
+        else { pill.className = "drive-pill"; pill.textContent = t("driveStatusNone"); }
+
+        if (msg) $("driveSyncDetailText").textContent = msg;
+        else if (hasTok && hasFile && driveRuntime.lastModifiedTime) {
+          const s = String(new Date(driveRuntime.lastModifiedTime).getSeconds()).padStart(2, "0");
+          $("driveSyncDetailText").textContent = t("driveHintLastSync", `${formatDateTime(driveRuntime.lastModifiedTime)}:${s}`);
+        } else if (hasFile && !hasTok) $("driveSyncDetailText").textContent = t("driveHintRemembered");
+        else if (!driveConfig.clientId || !driveConfig.apiKey) $("driveSyncDetailText").textContent = t("driveHintNeedKeys");
+        else $("driveSyncDetailText").textContent = t("driveHintDefault");
+      }
+
+      function ensureDriveToken(cb) {
+        if (!driveConfig.clientId) { showToast("⚙️ Client ID"); openDriveConfigModal(); return; }
+        if (typeof google === "undefined" || !google.accounts || !google.accounts.oauth2) { showToast("❌ Google API"); return; }
+        if (driveRuntime.accessToken && Date.now() < driveRuntime.tokenExpiresAt - 60000) { if (cb) cb(driveRuntime.accessToken); return; }
+        driveRuntime.tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: driveConfig.clientId, scope: "https://www.googleapis.com/auth/drive.file",
+          callback: (resp) => {
+            if (resp.error) { updateDriveUI("error", resp.error); showToast("❌ Auth"); return; }
+            driveRuntime.accessToken = resp.access_token; driveRuntime.tokenExpiresAt = Date.now() + (resp.expires_in || 3600) * 1000;
+            updateDriveUI(); startDrivePolling();
+            if (cb) cb(resp.access_token); else if (driveConfig.fileId) syncWithDrive(true); else showToast("🔓 Google");
+          }
+        });
+        driveRuntime.tokenClient.requestAccessToken({ prompt: "" });
+      }
+      async function driveFetch(url, opt = {}) {
+        const headers = new Headers(opt.headers || {}); headers.set("Authorization", `Bearer ${driveRuntime.accessToken}`);
+        const res = await fetch(url, { ...opt, headers });
+        if (res.status === 401) { driveRuntime.accessToken = null; driveRuntime.tokenExpiresAt = 0; updateDriveUI("error", "401"); throw new Error("401"); }
+        if (!res.ok) throw new Error(`Drive (${res.status})`);
+        return res;
+      }
+      async function syncWithDrive(push = true) {
+        if (!driveConfig.fileId || !driveRuntime.accessToken || driveRuntime.isSyncing) return;
+        driveRuntime.isSyncing = true; updateDriveUI("syncing");
+        try {
+          const meta = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveConfig.fileId)}?fields=id,name,modifiedTime`)).json();
+          const txt = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveConfig.fileId)}?alt=media`)).text();
+          const remoteNorm = txt && txt.trim() ? normalizeDataObject(JSON.parse(txt)) : null;
+          driveConfig.fileName = meta.name || driveConfig.fileName; saveDriveConfig();
+          const emptyLocal = state.patients.length === 1 && !state.patients[0].entries.length && !state.patients[0].prescriptions.length && state.patients[0].name === "Pikku potilas" && !Object.keys(state.deletedIds || {}).length;
+          const finalState = remoteNorm ? (emptyLocal ? remoteNorm : mergeStates(state, remoteNorm)) : state;
+          if (JSON.stringify(finalState) !== JSON.stringify(state)) { state = finalState; saveToStorage(false); renderAll(); }
+          if (push && (JSON.stringify(finalState) !== JSON.stringify(remoteNorm) || !remoteNorm)) {
+            const up = await (await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(driveConfig.fileId)}?uploadType=media&fields=id,name,modifiedTime`, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ app: "Pikku Potilas", version: 2, updatedAt: new Date().toISOString(), data: state }, null, 2)
+            })).json();
+            driveRuntime.lastModifiedTime = up.modifiedTime || new Date().toISOString();
+          } else driveRuntime.lastModifiedTime = meta.modifiedTime || new Date().toISOString();
+          updateDriveUI();
+        } catch (err) { updateDriveUI("error", err.message); }
+        finally {
+          driveRuntime.isSyncing = false;
+          if (driveRuntime.pendingPush) { driveRuntime.pendingPush = false; scheduleDrivePush(); }
+        }
+      }
+      function scheduleDrivePush() {
+        if (!driveConfig.fileId || !driveRuntime.accessToken) return;
+        if (driveRuntime.isSyncing) { driveRuntime.pendingPush = true; return; }
+        clearTimeout(driveRuntime.pushDebounceTimer);
+        driveRuntime.pushDebounceTimer = setTimeout(() => syncWithDrive(true), 900);
+      }
+      function startDrivePolling() {
+        clearInterval(driveRuntime.pollTimer);
+        if (driveConfig.fileId && driveRuntime.accessToken && driveConfig.autoSync) {
+          driveRuntime.pollTimer = setInterval(async () => {
+            if (!driveConfig.fileId || !driveRuntime.accessToken || !driveConfig.autoSync || driveRuntime.isSyncing) return;
+            try {
+              const m = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveConfig.fileId)}?fields=modifiedTime`)).json();
+              if (m.modifiedTime && m.modifiedTime !== driveRuntime.lastModifiedTime) await syncWithDrive(true);
+            } catch (e) {}
+          }, 10000);
+        }
+      }
+
+      $("driveAuthBtn").addEventListener("click", () => ensureDriveToken(null));
+      $("driveCreateFileBtn").addEventListener("click", () => ensureDriveToken(async () => {
+        try {
+          updateDriveUI("syncing");
+          const b = "-------pp" + Date.now();
+          const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: "pikku-potilas-tietokanta.json", mimeType: "application/json" })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({ app: "Pikku Potilas", version: 2, data: state }, null, 2)}\r\n--${b}--`;
+          const f = await (await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime", { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${b}` }, body })).json();
+          driveConfig.fileId = f.id; driveConfig.fileName = f.name; driveRuntime.lastModifiedTime = f.modifiedTime;
+          saveDriveConfig(); updateDriveUI(); startDrivePolling(); showToast(`☁️ ${f.name}`);
+        } catch (e) { updateDriveUI("error", e.message); }
+      }));
+      $("drivePickFileBtn").addEventListener("click", () => {
+        if (!driveConfig.apiKey) { showToast("⚙️ API Key"); openDriveConfigModal(); return; }
+        ensureDriveToken(() => {
+          if (typeof gapi === "undefined") { showToast("❌ Picker API"); return; }
+          gapi.load("picker", () => {
+            new google.picker.PickerBuilder()
+              .setAppId(driveConfig.clientId.split("-")[0]).setOAuthToken(driveRuntime.accessToken).setDeveloperKey(driveConfig.apiKey)
+              .addView(new google.picker.DocsView(google.picker.ViewId.DOCS).setIncludeFolders(true))
+              .addView(new google.picker.DocsView(google.picker.ViewId.DOCS).setOwnedByMe(false).setIncludeFolders(true))
+              .setCallback(async (data) => {
+                if (data.action === google.picker.Action.PICKED) {
+                  driveConfig.fileId = data.docs[0].id; driveConfig.fileName = data.docs[0].name; driveRuntime.lastModifiedTime = null;
+                  saveDriveConfig(); await syncWithDrive(true); startDrivePolling(); showToast(`☁️ ${driveConfig.fileName}`);
+                }
+              }).build().setVisible(true);
+          });
+        });
+      });
+      $("driveSyncNowBtn").addEventListener("click", () => syncWithDrive(true));
+      $("driveShareBtn").addEventListener("click", () => { if (driveConfig.fileId) $("driveShareModal").classList.add("open"); });
+      $("closeDriveShareBtn").addEventListener("click", () => $("driveShareModal").classList.remove("open"));
+      $("openInDriveBtn").addEventListener("click", () => { if (driveConfig.fileId) window.open(`https://drive.google.com/file/d/${encodeURIComponent(driveConfig.fileId)}/view`, "_blank", "noopener"); });
+      $("driveDisconnectBtn").addEventListener("click", () => { clearInterval(driveRuntime.pollTimer); driveConfig.fileId = ""; driveConfig.fileName = ""; driveRuntime.lastModifiedTime = null; saveDriveConfig(); updateDriveUI(); });
+      $("driveAutoSyncToggle").addEventListener("change", () => { driveConfig.autoSync = $("driveAutoSyncToggle").checked; saveDriveConfig(); startDrivePolling(); });
+      function openDriveConfigModal() { $("driveClientIdInput").value = driveConfig.clientId; $("driveApiKeyInput").value = driveConfig.apiKey; $("driveConfigModal").classList.add("open"); }
+      $("driveConfigBtn").addEventListener("click", openDriveConfigModal);
+      $("cancelDriveConfigBtn").addEventListener("click", () => $("driveConfigModal").classList.remove("open"));
+      $("saveDriveConfigBtn").addEventListener("click", () => { driveConfig.clientId = $("driveClientIdInput").value.trim(); driveConfig.apiKey = $("driveApiKeyInput").value.trim(); saveDriveConfig(); updateDriveUI(); $("driveConfigModal").classList.remove("open"); showToast("⚙️"); });
+      $("driveInfoBtn").addEventListener("click", () => $("driveInfoModal").classList.add("open"));
+      $("closeDriveInfoBtn").addEventListener("click", () => $("driveInfoModal").classList.remove("open"));
+
+      // Time, Age & Multi-Alarm Helpers
+      const formatTime = (x) => { const d = new Date(x); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+      const formatDateTime = (x) => { const d = new Date(x); return `${d.getDate()}.${d.getMonth()+1}.${t("clockAt") ? ` ${t("clockAt")} ` : " "}${formatTime(d)}`; };
+      const formatCountdown = (ms) => {
+        if (ms <= 0) return currentLang === "en" ? "Now!" : "Nyt!";
+        const sec = Math.floor(ms / 1000), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        return h > 0 ? `${h} h ${m} min` : (m > 0 ? `${m} min ${s} s` : `${s} s`);
+      };
+      const toDateInput = (ts) => { const d = new Date(ts || Date.now()); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+
+      function calcAge(dob) {
+        if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return "";
+        const [y, m, d] = dob.split("-").map(Number), b = new Date(y, m - 1, d), n = new Date(), td = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+        if (b > td) return "";
+        let yrs = td.getFullYear() - b.getFullYear(), mos = td.getMonth() - b.getMonth(), days = td.getDate() - b.getDate();
+        if (days < 0) { mos -= 1; days += new Date(td.getFullYear(), td.getMonth(), 0).getDate(); }
+        if (mos < 0) { yrs -= 1; mos += 12; }
+        return yrs === 0 && mos === 0 ? t("ageDays", Math.max(0, days)) : (yrs === 0 ? t("ageMonths", mos) : t("ageYearsMonths", yrs, mos));
+      }
+
+      function distributeTimes(firstStr, count) {
+        const n = Math.min(12, Math.max(1, count));
+        let start = 19 * 60;
+        if (/^\d{2}:\d{2}$/.test(firstStr)) { const [hh, mm] = firstStr.split(":").map(Number); start = hh * 60 + mm; }
+        const step = Math.round(1440 / n), res = [];
+        for (let i = 0; i < n; i++) { const tot = (start + i * step) % 1440; res.push(`${String(Math.floor(tot / 60)).padStart(2,"0")}:${String(tot % 60).padStart(2,"0")}`); }
+        return res;
+      }
+
+      function nextAlarmTs(times, afterMs = Date.now(), endTs = null) {
+        if (endTs && afterMs >= endTs) return null;
+        if (!Array.isArray(times) || !times.length) { const f = afterMs + 14400000; return endTs && f > endTs ? null : f; }
+        const base = new Date(afterMs); let best = Infinity;
+        times.forEach((s) => {
+          if (!/^\d{2}:\d{2}$/.test(s)) return;
+          const [hh, mm] = s.split(":").map(Number);
+          for (let off = 0; off <= 2; off++) {
+            const ts = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, hh, mm, 0, 0).getTime();
+            if (ts > afterMs && ts < best) { best = ts; break; }
+          }
+        });
+        return best === Infinity || (endTs && best > endTs) ? null : best;
+      }
+
+      function getUpcomingDoses(pat) {
+        const now = Date.now(), hor = now + 86400000, doses = [];
+        pat.prescriptions.forEach((rx) => {
+          if (!rx.alarmEnabled || (rx.courseEndTs && now >= rx.courseEndTs)) return;
+          const end = rx.courseEndTs ? Math.min(hor, rx.courseEndTs) : hor, seen = new Set();
+          if (rx.alarmTargetTs && rx.alarmTargetTs >= now - 60000 && rx.alarmTargetTs <= end) {
+            const tm = Math.max(now, rx.alarmTargetTs); seen.add(Math.round(tm / 60000));
+            doses.push({ ts: tm, medicine: rx.medicine });
+          }
+          (rx.alarmTimes || []).forEach((s) => {
+            if (!/^\d{2}:\d{2}$/.test(s)) return;
+            const [hh, mm] = s.split(":").map(Number), b = new Date(now);
+            for (let off = 0; off <= 1; off++) {
+              const c = new Date(b.getFullYear(), b.getMonth(), b.getDate() + off, hh, mm, 0, 0).getTime();
+              if (c >= now && c <= end && !seen.has(Math.round(c / 60000))) { seen.add(Math.round(c / 60000)); doses.push({ ts: c, medicine: rx.medicine }); }
+            }
+          });
+        });
+        return doses.sort((a, b) => a.ts - b.ts);
+      }
+
+      function updateLiveClockAndAlarms() {
+        const now = new Date(), nowMs = now.getTime();
+        $("liveWeekday").textContent = t("weekdays")[now.getDay()];
+        $("liveDate").textContent = `${now.getDate()}.${now.getMonth()+1}.${now.getFullYear()}`;
+        $("liveTime").textContent = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}:${String(now.getSeconds()).padStart(2,"0")}`;
+
+        let expired = false;
+        state.patients.forEach((p) => p.prescriptions.forEach((rx) => {
+          if (rx.alarmEnabled && rx.courseEndTs && nowMs >= rx.courseEndTs) { rx.alarmEnabled = false; rx.alarmTargetTs = null; rx.updatedAt = nowMs; expired = true; }
+        }));
+        if (expired) { saveToStorage(); renderPrescriptions(); renderChart(); }
+
+        getActivePatient().prescriptions.forEach((rx) => {
+          const el = $(`rxCountdown_${rx.id}`);
+          if (el && rx.alarmEnabled && rx.alarmTargetTs) el.textContent = formatCountdown(rx.alarmTargetTs - nowMs);
+        });
+
+        if (!ringingAlarmRef) {
+          for (const pat of state.patients) {
+            for (const rx of pat.prescriptions) {
+              if (rx.alarmEnabled && rx.alarmTargetTs && nowMs >= rx.alarmTargetTs && (!rx.courseEndTs || rx.alarmTargetTs <= rx.courseEndTs)) {
+                ringingAlarmRef = { patientId: pat.id, rxId: rx.id };
+                rx.alarmEnabled = false; rx.updatedAt = nowMs; saveToStorage(); renderPrescriptions(); renderChart();
+                $("alarmRingBody").innerHTML = `<div style="font-size:1.1rem;margin-bottom:6px;">${escapeHtml(pat.avatar)} <strong>${escapeHtml(pat.name)}</strong></div><div style="font-size:1.25rem;color:#2955b8;margin-bottom:8px;">💊 ${escapeHtml(rx.medicine)}</div>${rx.dosage ? `<div style="background:#f5f8ff;border-radius:14px;padding:10px;font-size:0.9rem;">${escapeHtml(rx.dosage)}</div>` : ""}`;
+                $("alarmRingModal").classList.add("open"); playAlarmChime();
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      // Render Tabs, Buttons, Header, Chart, Prescriptions, History
+      function renderTabs() {
+        const bar = $("patientTabsBar"); bar.innerHTML = "";
+        state.patients.forEach((pat) => {
+          const btn = document.createElement("button");
+          btn.type = "button"; btn.className = `patient-tab ${pat.id === state.activePatientId ? "active" : ""}`;
+          btn.innerHTML = `<span>${escapeHtml(pat.avatar)}</span><span>${escapeHtml(pat.name)}</span><span class="tab-edit">✏️</span>`;
+          btn.addEventListener("click", (e) => {
+            if (e.target.closest(".tab-edit")) { openEditPatientModal(pat.id); return; }
+            state.activePatientId = pat.id; saveToStorage(false); renderAll();
+          });
+          bar.appendChild(btn);
+        });
+        const add = document.createElement("button");
+        add.type = "button"; add.className = "add-patient-tab";
+        add.innerHTML = `<span>＋</span><span>${escapeHtml(t("addPatientTab"))}</span>`;
+        add.addEventListener("click", openAddPatientModal);
+        bar.appendChild(add);
+      }
+
+      function renderButtons() {
+        const pat = getActivePatient(), grid = $("actionsGrid");
+        grid.querySelectorAll(".custom-tile, .add-tile").forEach((el) => el.remove());
+        pat.buttons.forEach((btn, idx) => {
+          const tile = document.createElement("div"); tile.className = "action-tile custom-tile";
+          const main = document.createElement("button"); main.type = "button"; main.className = `action-btn btn-custom-${idx % 6}`;
+          main.innerHTML = `<span class="emoji">${escapeHtml(btn.emoji)}</span><span class="label">${escapeHtml(btn.name)}</span><span class="sub-hint">${escapeHtml(t("tapToLog"))}</span>`;
+          main.addEventListener("click", () => {
+            ensureAudioContext(); main.classList.remove("btn-pop"); void main.offsetWidth; main.classList.add("btn-pop");
+            pat.entries.push({ id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), type: "symptom", buttonId: btn.id, label: btn.name, emoji: btn.emoji, timestamp: new Date().toISOString() });
+            saveToStorage(); renderPatientContent(); showToast(`${btn.emoji} ${btn.name}`);
+          });
+          const ed = document.createElement("button"); ed.type = "button"; ed.className = "edit-tile-btn"; ed.textContent = "✏️";
+          ed.addEventListener("click", (e) => { e.stopPropagation(); openEditButtonModal(idx); });
+          tile.appendChild(main); tile.appendChild(ed); grid.appendChild(tile);
+        });
+        const addTile = document.createElement("div"); addTile.className = "action-tile add-tile";
+        addTile.innerHTML = `<button type="button" class="add-tile-btn"><span class="plus-circle">＋</span><span>${escapeHtml(t("addButton"))}</span></button>`;
+        addTile.querySelector("button").addEventListener("click", openAddButtonModal);
+        grid.appendChild(addTile);
+      }
+
+      function renderHeaderStats() {
+        const pat = getActivePatient();
+        $("patientMascot").textContent = pat.avatar;
+        $("headerPatientTitle").textContent = pat.name;
+        $("graphCardTitle").textContent = t("graphTitle", pat.name);
+        $("totalEntriesStat").textContent = pat.entries.length;
+        const age = calcAge(pat.dob);
+        $("patientAgeChip").style.display = age ? "inline-flex" : "none";
+        if (age) $("patientAgeChip").textContent = `🎂 ${t("ageLabel")}: ${age}`;
+        const sorted = [...pat.entries].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        const lf = sorted.find((e) => e.type === "fever" && typeof e.temperature === "number");
+        const lw = sorted.find((e) => e.type === "weight" && typeof e.weight === "number");
+        const lh = sorted.find((e) => e.type === "height" && typeof e.height === "number");
+        $("latestTempStat").textContent = lf ? `${lf.temperature.toFixed(1)} °C` : "–";
+        $("latestWeightStat").textContent = lw ? `${lw.weight.toFixed(1)} kg` : "–";
+        $("latestHeightStat").textContent = lh ? `${lh.height.toFixed(1)} cm` : "–";
+      }
+
+      function syncSeriesUI() {
+        [["toggleFever","lblToggleFever","on-fever","fever"],["toggleWeight","lblToggleWeight","on-weight","weight"],["toggleHeight","lblToggleHeight","on-height","height"],["toggleSymptoms","lblToggleSymptoms","on-symptoms","symptoms"]]
+          .forEach(([c, l, cls, k]) => { $(c).checked = state.visibleSeries[k]; $(l).classList.toggle(cls, state.visibleSeries[k]); });
+      }
+
+      function autoScale(vals, mode) {
+        const minV = Math.min(...vals), maxV = Math.max(...vals), span = maxV - minV;
+        if (span < 0.05) {
+          return mode === "weight"
+            ? { min: Math.max(0, minV - Math.max(0.5, minV * 0.08)), max: maxV + Math.max(1.2, minV * 0.16) }
+            : { min: Math.max(0, minV - Math.max(4.0, minV * 0.08)), max: maxV + Math.max(2.0, minV * 0.04) };
+        }
+        return mode === "weight"
+          ? { min: Math.max(0, minV - span * 0.35), max: maxV + span * 0.55 }
+          : { min: Math.max(0, minV - span * 0.55), max: maxV + span * 0.30 };
+      }
+
+      const smoothPath = (pts) => pts.reduce((acc, p, i) => i === 0 ? `M ${p.x} ${p.y}` : `${acc} C ${(pts[i-1].x+p.x)/2} ${pts[i-1].y}, ${(pts[i-1].x+p.x)/2} ${p.y}, ${p.x} ${p.y}`, "");
+
+      function renderChart() {
+        const pat = getActivePatient();
+        const allSorted = [...pat.entries].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const cutoff = currentRange === "all" ? 0 : Date.now() - ({ "24h": 86400000, "48h": 172800000, "7d": 604800000 }[currentRange] || 0);
+        const filtered = allSorted.filter((e) => new Date(e.timestamp).getTime() >= cutoff);
+        const doses = getUpcomingDoses(pat);
+
+        const sF = state.visibleSeries.fever, sW = state.visibleSeries.weight, sH = state.visibleSeries.height, sS = state.visibleSeries.symptoms;
+        const fevers = sF ? filtered.filter((e) => e.type === "fever" && typeof e.temperature === "number") : [];
+        const wIn = sW ? filtered.filter((e) => e.type === "weight" && typeof e.weight === "number") : [];
+        const hIn = sH ? filtered.filter((e) => e.type === "height" && typeof e.height === "number") : [];
+        const syms = sS ? filtered.filter((e) => e.type === "symptom") : [];
+        const wAll = sW ? allSorted.filter((e) => e.type === "weight" && typeof e.weight === "number") : [];
+        const hAll = sH ? allSorted.filter((e) => e.type === "height" && typeof e.height === "number") : [];
+
+        if (!fevers.length && !wAll.length && !hAll.length && !syms.length && !doses.length) {
+          $("chartArea").innerHTML = `<div class="chart-empty"><div style="font-size:2.7rem;">${escapeHtml(pat.avatar)}</div><div style="font-weight:800;">${escapeHtml(t("chartEmptyTitle"))}</div><div style="font-size:0.86rem;">${escapeHtml(t("chartEmptyDesc"))}</div></div>`;
+          return;
+        }
+
+        const nowMs = Date.now();
+        let tPts = filtered.map((e) => new Date(e.timestamp).getTime());
+        if (!tPts.length) tPts = [nowMs - 7200000, nowMs];
+        let minData = Math.min(...tPts), maxData = Math.max(...tPts), futAnchor = maxData, maxFut = maxData;
+        if (doses.length) {
+          futAnchor = Math.max(maxData, nowMs);
+          maxFut = Math.max(maxData, ...doses.map((d) => d.ts));
+          if (minData > nowMs) minData = nowMs;
+        }
+        const span = Math.max(maxFut - minData, 3600000);
+        const minT = minData - span * 0.04, maxT = Math.max(maxData + span * 0.18, maxFut + span * 0.08);
+
+        const hasW = sW && wAll.length > 0, hasH = sH && hAll.length > 0;
+        const W = 840, H = 338, rPad = hasW && hasH ? 114 : (hasW || hasH ? 64 : 26);
+        const pad = { top: 28, right: rPad, bottom: 38, left: 52 }, eLane = sS ? 48 : 8;
+        const plotW = W - pad.left - pad.right, tTop = pad.top, tBot = H - pad.bottom - eLane, tH = tBot - tTop;
+        const xOf = (ts) => pad.left + ((ts - minT) / (maxT - minT)) * plotW;
+        const futX = Math.min(W - pad.right, Math.max(pad.left, xOf(futAnchor)));
+
+        let minTemp = 36.0, maxTemp = 40.0;
+        if (fevers.length) {
+          const vs = fevers.map((f) => f.temperature);
+          minTemp = Math.min(36.0, Math.floor((Math.min(...vs) - 0.4) * 2) / 2);
+          maxTemp = Math.max(40.0, Math.ceil((Math.max(...vs) + 0.4) * 2) / 2);
+        }
+        const yTemp = (v) => tTop + ((maxTemp - v) / (maxTemp - minTemp)) * tH;
+
+        const svg = [`<defs><linearGradient id="fGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff6b6b" stop-opacity="0.28"/><stop offset="100%" stop-color="#ff6b6b" stop-opacity="0.02"/></linearGradient></defs>`];
+        svg.push(`<rect x="${futX}" y="${tTop}" width="${Math.max(0, W - pad.right - futX)}" height="${tH}" fill="#eef4ff" opacity="0.55"/>`);
+        svg.push(`<line x1="${futX}" y1="${tTop}" x2="${futX}" y2="${tBot}" stroke="#d4e0f7" stroke-width="1.5" stroke-dasharray="4 4"/>`);
+        svg.push(`<text x="${(futX + W - pad.right) / 2}" y="${tTop + 13}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#8998bd">${escapeHtml(t("chartFuture"))}</text>`);
+
+        if (sF) {
+          svg.push(`<text x="${pad.left - 8}" y="${tTop - 10}" text-anchor="end" font-size="11" font-weight="800" fill="#e05252">°C</text>`);
+          const step = maxTemp - minTemp > 5 ? 1.0 : 0.5;
+          for (let tv = Math.ceil(minTemp / step) * step; tv <= maxTemp + 0.001; tv += step) {
+            if (Math.abs(tv - 37.5) < 0.22) continue;
+            const y = yTemp(tv);
+            svg.push(`<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#e6ecf7"/><text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" font-weight="700" fill="#e05252">${tv.toFixed(1)}°</text>`);
+          }
+          if (37.5 >= minTemp && 37.5 <= maxTemp) {
+            const fy = yTemp(37.5);
+            svg.push(`<line x1="${pad.left}" y1="${fy}" x2="${W - pad.right}" y2="${fy}" stroke="#ffb020" stroke-width="2.2" stroke-dasharray="6 5"/><text x="${pad.left - 8}" y="${fy + 4}" text-anchor="end" font-size="11" font-weight="800" fill="#d48600">37.5°</text>`);
+          }
+        } else {
+          for (let i = 0; i <= 4; i++) svg.push(`<line x1="${pad.left}" y1="${tTop + (i / 4) * tH}" x2="${W - pad.right}" y2="${tTop + (i / 4) * tH}" stroke="#e6ecf7"/>`);
+        }
+
+        let wScale = null, hScale = null;
+        const wAxisX = W - pad.right + 6, hAxisX = hasW ? W - pad.right + 58 : W - pad.right + 6;
+        if (hasW) {
+          wScale = autoScale((wIn.length ? wIn : wAll).map((w) => w.weight), "weight");
+          svg.push(`<line x1="${wAxisX}" y1="${tTop}" x2="${wAxisX}" y2="${tBot}" stroke="#bae6fd" stroke-width="2"/><text x="${wAxisX + 5}" y="${tTop - 10}" font-size="11" font-weight="800" fill="#0284c7">kg</text>`);
+          for (let i = 0; i <= 4; i++) {
+            const v = wScale.min + (i / 4) * (wScale.max - wScale.min), y = tBot - (i / 4) * tH;
+            svg.push(`<line x1="${wAxisX - 3}" y1="${y}" x2="${wAxisX + 3}" y2="${y}" stroke="#0284c7" stroke-width="1.5"/><text x="${wAxisX + 6}" y="${y + 4}" font-size="10.5" font-weight="700" fill="#0284c7">${v.toFixed(1)}</text>`);
+          }
+        }
+        if (hasH) {
+          hScale = autoScale((hIn.length ? hIn : hAll).map((h) => h.height), "height");
+          svg.push(`<line x1="${hAxisX}" y1="${tTop}" x2="${hAxisX}" y2="${tBot}" stroke="#ddd6fe" stroke-width="2"/><text x="${hAxisX + 5}" y="${tTop - 10}" font-size="11" font-weight="800" fill="#7c3aed">cm</text>`);
+          for (let i = 0; i <= 4; i++) {
+            const v = hScale.min + (i / 4) * (hScale.max - hScale.min), y = tBot - (i / 4) * tH;
+            svg.push(`<line x1="${hAxisX - 3}" y1="${y}" x2="${hAxisX + 3}" y2="${y}" stroke="#7c3aed" stroke-width="1.5"/><text x="${hAxisX + 6}" y="${y + 4}" font-size="10.5" font-weight="700" fill="#7c3aed">${v.toFixed(1)}</text>`);
+          }
+        }
+
+        if (sS) svg.push(`<rect x="${pad.left}" y="${tBot + 6}" width="${plotW}" height="${eLane - 8}" rx="10" fill="#f1f5fd"/><text x="${pad.left + 8}" y="${tBot + 20}" font-size="10" font-weight="800" fill="#8b96b3">${escapeHtml(t("chartEvents"))}</text>`);
+
+        const multiDay = new Date(maxT).toDateString() !== new Date(minT).toDateString();
+        for (let i = 0; i <= 5; i++) {
+          const ts = minT + (i / 5) * (maxT - minT), x = xOf(ts), d = new Date(ts);
+          const lbl = multiDay ? `${d.getDate()}.${d.getMonth()+1}. ${formatTime(d)}` : formatTime(d);
+          svg.push(`<line x1="${x}" y1="${tTop}" x2="${x}" y2="${tBot}" stroke="#f0f4fb"/><text x="${x}" y="${H - 12}" text-anchor="middle" font-size="11" font-weight="700" fill="#7c88a6">${lbl}</text>`);
+        }
+
+        const dosePlaced = [];
+        doses.forEach((dose) => {
+          const x = xOf(dose.ts); if (x < pad.left || x > W - pad.right) return;
+          let row = 0; for (const p of dosePlaced) if (Math.abs(p.x - x) < 52 && p.row === row) row = row ? 0 : 1;
+          dosePlaced.push({ x, row });
+          const ly = tTop + 26 + row * 16;
+          svg.push(`<g class="chart-point" data-tip="${escapeHtml(t("futureDoseTip", dose.medicine, formatDateTime(dose.ts)))}" style="cursor:pointer;"><line x1="${x}" y1="${tTop}" x2="${x}" y2="${tBot}" stroke="#3b82f6" stroke-width="2.2" stroke-dasharray="6 4" opacity="0.85"/><line x1="${x}" y1="${tTop}" x2="${x}" y2="${tBot}" stroke="transparent" stroke-width="16"/><rect x="${x-24}" y="${ly-11}" width="48" height="16" rx="8" fill="#dbeafe" stroke="#93c5fd"/><text x="${x}" y="${ly}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1d4ed8">💊 ${formatTime(dose.ts)}</text></g>`);
+        });
+
+        if (hasH && hScale) {
+          const yH = (v) => tBot - ((v - hScale.min) / (hScale.max - hScale.min)) * tH;
+          const pts = (hIn.length ? hIn : [hAll[hAll.length - 1]]).map((h) => ({ x: hIn.length ? xOf(new Date(h.timestamp).getTime()) : pad.left, y: yH(h.height), d: h }));
+          if (pts.length >= 2) svg.push(`<path d="${smoothPath(pts)}" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linecap="round"/>`);
+          const lp = pts[pts.length - 1];
+          svg.push(`<line x1="${lp.x}" y1="${lp.y}" x2="${W - pad.right}" y2="${lp.y}" stroke="#7c3aed" stroke-width="2.4" stroke-dasharray="7 5" opacity="0.85"/><text x="${W - pad.right - 6}" y="${lp.y - 6}" text-anchor="end" font-size="10.5" font-weight="800" fill="#6d28d9">📏 ${lp.d.height.toFixed(1)} cm</text>`);
+          if (hIn.length) pts.forEach((p) => svg.push(`<g class="chart-point" data-tip="${escapeHtml(`📏 ${t("height")} ${p.d.height.toFixed(1)} cm • ${formatDateTime(p.d.timestamp)}`)}" style="cursor:pointer;"><circle cx="${p.x}" cy="${p.y}" r="12" fill="transparent"/><rect x="${p.x-5}" y="${p.y-5}" width="10" height="10" rx="3" fill="#fff" stroke="#7c3aed" stroke-width="3"/><text x="${p.x}" y="${p.y-10}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#5b21b6">${p.d.height.toFixed(1)} cm</text></g>`));
+        }
+
+        if (hasW && wScale) {
+          const yW = (v) => tBot - ((v - wScale.min) / (wScale.max - wScale.min)) * tH;
+          const pts = (wIn.length ? wIn : [wAll[wAll.length - 1]]).map((w) => ({ x: wIn.length ? xOf(new Date(w.timestamp).getTime()) : pad.left, y: yW(w.weight), d: w }));
+          if (pts.length >= 2) svg.push(`<path d="${smoothPath(pts)}" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round"/>`);
+          const lp = pts[pts.length - 1];
+          svg.push(`<line x1="${lp.x}" y1="${lp.y}" x2="${W - pad.right}" y2="${lp.y}" stroke="#0284c7" stroke-width="2.4" stroke-dasharray="7 5" opacity="0.85"/><text x="${W - pad.right - 6}" y="${lp.y + 14}" text-anchor="end" font-size="10.5" font-weight="800" fill="#0369a1">⚖️ ${lp.d.weight.toFixed(1)} kg</text>`);
+          if (wIn.length) pts.forEach((p) => svg.push(`<g class="chart-point" data-tip="${escapeHtml(`⚖️ ${t("weight")} ${p.d.weight.toFixed(1)} kg • ${formatDateTime(p.d.timestamp)}`)}" style="cursor:pointer;"><circle cx="${p.x}" cy="${p.y}" r="12" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="5.5" fill="#fff" stroke="#0284c7" stroke-width="3"/><text x="${p.x}" y="${p.y-10}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369a1">${p.d.weight.toFixed(1)} kg</text></g>`));
+        }
+
+        if (sF && fevers.length) {
+          const pts = fevers.map((f) => ({ x: xOf(new Date(f.timestamp).getTime()), y: yTemp(f.temperature), d: f }));
+          if (pts.length >= 2) {
+            const lp = smoothPath(pts);
+            svg.push(`<path d="${lp} L ${pts[pts.length-1].x} ${tBot} L ${pts[0].x} ${tBot} Z" fill="url(#fGrad)"/><path d="${lp}" fill="none" stroke="#ff6b6b" stroke-width="3.5" stroke-linecap="round"/>`);
+          }
+          pts.forEach((p) => {
+            const c = p.d.temperature >= 38.5 ? "#e03e3e" : (p.d.temperature >= 37.5 ? "#ff7b54" : "#38c172");
+            svg.push(`<g class="chart-point" data-tip="${escapeHtml(`🌡️ ${p.d.temperature.toFixed(1)} °C • ${formatDateTime(p.d.timestamp)}`)}" style="cursor:pointer;"><circle cx="${p.x}" cy="${p.y}" r="12" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="6" fill="#fff" stroke="${c}" stroke-width="3.5"/><text x="${p.x}" y="${p.y-11}" text-anchor="middle" font-size="11" font-weight="800" fill="#2d3448">${p.d.temperature.toFixed(1)}°</text></g>`);
+          });
+        }
+
+        if (sS) {
+          const placed = [];
+          syms.forEach((s) => {
+            const x = xOf(new Date(s.timestamp).getTime());
+            let r = 0; for (const p of placed) if (Math.abs(p.x - x) < 22 && p.row === r) r = r ? 0 : 1;
+            placed.push({ x, row: r });
+            const ey = tBot + 31 + (r ? -11 : 4);
+            svg.push(`<g class="chart-point" data-tip="${escapeHtml(`${s.emoji} ${s.label} • ${formatDateTime(s.timestamp)}`)}" style="cursor:pointer;"><line x1="${x}" y1="${tTop}" x2="${x}" y2="${tBot+6}" stroke="#cbd6ee" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="${x}" cy="${ey-4}" r="14" fill="transparent"/><text x="${x}" y="${ey}" text-anchor="middle" font-size="20" dominant-baseline="middle">${escapeHtml(s.emoji)}</text></g>`);
+          });
+        }
+
+        $("chartArea").innerHTML = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${svg.join("")}</svg>`;
+        const wrap = $("chartWrapper"), tipEl = $("chartTooltip");
+        $("chartArea").querySelectorAll(".chart-point").forEach((el) => {
+          const show = (cx, cy) => {
+            const rect = wrap.getBoundingClientRect(), rot = $("graphCard").classList.contains("mobile-landscape-rotate");
+            tipEl.textContent = el.getAttribute("data-tip");
+            tipEl.style.left = `${rot ? cy - rect.top : cx - rect.left}px`;
+            tipEl.style.top = `${rot ? rect.right - cx : cy - rect.top}px`;
+            tipEl.classList.add("visible");
+          };
+          el.addEventListener("mouseenter", (e) => show(e.clientX, e.clientY));
+          el.addEventListener("mousemove", (e) => show(e.clientX, e.clientY));
+          el.addEventListener("mouseleave", () => tipEl.classList.remove("visible"));
+          el.addEventListener("click", (e) => { show(e.clientX, e.clientY); setTimeout(() => tipEl.classList.remove("visible"), 2200); });
+        });
+      }
+
+      // Fullscreen Graph
+      function syncMobileRotate() {
+        const gc = $("graphCard");
+        if (!isChartFullscreen) { gc.classList.remove("mobile-landscape-rotate"); return; }
+        gc.classList.toggle("mobile-landscape-rotate", window.innerHeight > window.innerWidth && window.innerWidth <= 920);
+      }
+      $("fullscreenChartBtn").addEventListener("click", async () => {
+        isChartFullscreen = true; $("graphCard").classList.add("graph-fullscreen");
+        try {
+          if ($("graphCard").requestFullscreen) await $("graphCard").requestFullscreen();
+          else if ($("graphCard").webkitRequestFullscreen) $("graphCard").webkitRequestFullscreen();
+          if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
+        } catch (e) {}
+        syncMobileRotate(); renderChart();
+      });
+      async function exitFullscreen() {
+        if (!isChartFullscreen) return;
+        isChartFullscreen = false; $("graphCard").classList.remove("graph-fullscreen", "mobile-landscape-rotate");
+        try {
+          if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+          if (document.fullscreenElement) await document.exitFullscreen();
+        } catch (e) {}
+        renderChart();
+      }
+      $("exitFullscreenChartBtn").addEventListener("click", exitFullscreen);
+      window.addEventListener("resize", syncMobileRotate);
+      document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && isChartFullscreen) exitFullscreen(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isChartFullscreen) exitFullscreen(); });
+
+      function renderPrescriptions() {
+        const pat = getActivePatient(), list = $("rxList"), now = Date.now();
+        if (!pat.prescriptions.length) {
+          list.innerHTML = `<div style="text-align:center;padding:18px;color:var(--muted);font-weight:700;">${escapeHtml(t("noRxYet"))}</div>`;
+          return;
+        }
+        list.innerHTML = pat.prescriptions.map((rx) => {
+          const ended = Boolean(rx.courseEndTs && now >= rx.courseEndTs), active = !ended && rx.alarmEnabled && rx.alarmTargetTs;
+          const freq = rx.timesPerDay || (rx.alarmTimes && rx.alarmTimes.length) || 1;
+          const timesStr = rx.alarmTimes && rx.alarmTimes.length ? rx.alarmTimes.join(", ") : "";
+          let durTag = "";
+          if (rx.durationDays && rx.courseEndTs) {
+            durTag = ended
+              ? `<span class="pill-tag ended">✅ ${escapeHtml(t("courseEnded"))}</span>`
+              : `<span class="pill-tag dur">📅 ${escapeHtml(t("courseDays", rx.durationDays))} • ${escapeHtml(t("courseDaysLeft", Math.max(1, Math.ceil((rx.courseEndTs - now) / 86400000))))}</span>`;
+          }
+          return `
+            <div class="rx-card ${active ? "alarm-active" : ""} ${ended ? "course-ended" : ""}">
+              <div class="rx-info">
+                <div class="rx-med-name"><span>💊</span><span>${escapeHtml(rx.medicine)}</span>${timesStr ? `<span class="pill-tag">${freq}${escapeHtml(t("perDaySuffix"))} (${escapeHtml(timesStr)})</span>` : ""}${durTag}</div>
+                ${rx.dosage ? `<div class="rx-dosage">${escapeHtml(rx.dosage)}</div>` : ""}
+                <div class="rx-meta">
+                  <span class="alarm-badge ${active ? "" : "off"}"><span>${active ? "⏰" : "🔕"}</span><span>${active ? `${escapeHtml(t("nextAlarm"))} ${formatDateTime(rx.alarmTargetTs)}` : (ended ? escapeHtml(t("courseEnded")) : escapeHtml(t("alarmOff")))}</span></span>
+                  ${active ? `<span style="color:#3664c9;" id="rxCountdown_${escapeHtml(rx.id)}">${formatCountdown(rx.alarmTargetTs - now)}</span>` : ""}
+                </div>
+              </div>
+              <div class="rx-controls">
+                <label class="switch"><input type="checkbox" class="rx-toggle" data-id="${escapeHtml(rx.id)}" ${active ? "checked" : ""} ${ended ? "disabled" : ""}/><span class="slider-sw"></span></label>
+                <button type="button" class="soft-btn compact rx-edit" data-id="${escapeHtml(rx.id)}">✏️ ${escapeHtml(t("edit"))}</button>
+                <button type="button" class="del-btn rx-del" data-id="${escapeHtml(rx.id)}">🗑️</button>
+              </div>
+            </div>`;
+        }).join("");
+
+        list.querySelectorAll(".rx-toggle").forEach((c) => c.addEventListener("change", () => {
+          ensureAudioContext(); const rx = pat.prescriptions.find((r) => r.id === c.dataset.id); if (!rx) return;
+          if (rx.courseEndTs && Date.now() >= rx.courseEndTs) { c.checked = false; return; }
+          rx.updatedAt = Date.now();
+          if (c.checked) {
+            const nt = nextAlarmTs(rx.alarmTimes, Date.now(), rx.courseEndTs);
+            if (!nt) { c.checked = false; rx.alarmEnabled = false; showToast(t("courseEnded")); }
+            else { rx.alarmTargetTs = nt; rx.alarmEnabled = true; showToast(`⏰ ${formatDateTime(nt)}`); }
+          } else rx.alarmEnabled = false;
+          saveToStorage(); renderPrescriptions(); renderChart();
+        }));
+        list.querySelectorAll(".rx-edit").forEach((b) => b.addEventListener("click", () => openEditRxModal(b.dataset.id)));
+        list.querySelectorAll(".rx-del").forEach((b) => b.addEventListener("click", () => {
+          pat.prescriptions = pat.prescriptions.filter((r) => r.id !== b.dataset.id);
+          state.deletedIds[b.dataset.id] = Date.now(); saveToStorage(); renderPrescriptions(); renderChart();
+        }));
+      }
+
+      function renderHistory() {
+        const pat = getActivePatient(), sorted = [...pat.entries].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        $("historyCountLabel").textContent = t("historyCount", sorted.length);
+        if (!sorted.length) { $("historyList").innerHTML = `<div style="text-align:center;padding:20px;color:var(--muted);font-weight:700;">${escapeHtml(t("noEntriesYet", pat.name))}</div>`; return; }
+        $("historyList").innerHTML = sorted.map((e) => {
+          let badge = "", lbl = e.label;
+          if (e.type === "fever" && typeof e.temperature === "number") { lbl = t("fever"); badge = `<span class="val-badge ${e.temperature < 37.5 ? "temp-normal" : (e.temperature < 38.5 ? "temp-mild" : "temp-high")}">${e.temperature.toFixed(1)} °C</span>`; }
+          else if (e.type === "weight" && typeof e.weight === "number") { lbl = t("weight"); badge = `<span class="val-badge badge-weight">${e.weight.toFixed(1)} kg</span>`; }
+          else if (e.type === "height" && typeof e.height === "number") { lbl = t("height"); badge = `<span class="val-badge badge-height">${e.height.toFixed(1)} cm</span>`; }
+          return `<div class="history-item"><div class="history-left"><div class="history-emoji">${escapeHtml(e.emoji)}</div><div><div class="history-title"><span>${escapeHtml(lbl)}</span>${badge}</div><div class="history-time">${formatDateTime(e.timestamp)}</div></div></div><button class="del-btn" data-id="${escapeHtml(e.id)}">✕</button></div>`;
+        }).join("");
+        $("historyList").querySelectorAll(".del-btn").forEach((b) => b.addEventListener("click", () => {
+          pat.entries = pat.entries.filter((e) => e.id !== b.dataset.id);
+          state.deletedIds[b.dataset.id] = Date.now(); saveToStorage(); renderPatientContent();
+        }));
+      }
+
+      const renderPatientContent = () => { renderHeaderStats(); renderChart(); renderPrescriptions(); renderHistory(); };
+      const renderAll = () => { renderTabs(); renderButtons(); syncSeriesUI(); renderPatientContent(); updateDriveUI(); };
+
+      // Modals Wiring: Fever, Weight, Height
+      function updateFeverUI(v) {
+        currentTemp = Math.min(42, Math.max(35, Math.round(v * 10) / 10));
+        $("tempSlider").value = currentTemp.toFixed(1); $("feverValueText").textContent = `${currentTemp.toFixed(1)} °C`;
+        const box = $("feverDisplayBox"), pill = $("feverStatusPill");
+        if (currentTemp < 37.5) { pill.textContent = t("tempNormal"); pill.style.cssText = "background:#dcfce7;color:#166534"; box.style.cssText = "background:linear-gradient(135deg,#f0fdf4,#ecfeff);border-color:#bbf7d0"; }
+        else if (currentTemp < 38.5) { pill.textContent = t("tempMild"); pill.style.cssText = "background:#fef3c7;color:#92400e"; box.style.cssText = "background:linear-gradient(135deg,#fffbeb,#fff7ed);border-color:#fde68a"; }
+        else { pill.textContent = t("tempHigh"); pill.style.cssText = "background:#fee2e2;color:#991b1b"; box.style.cssText = "background:linear-gradient(135deg,#fff5f5,#ffe8e8);border-color:#fecaca"; }
+      }
+      $("feverBtn").addEventListener("click", () => {
+        ensureAudioContext(); const lf = [...getActivePatient().entries].reverse().find((e) => e.type === "fever");
+        updateFeverUI(lf ? lf.temperature : 37.5); $("feverModal").classList.add("open");
+      });
+      $("tempMinusBtn").addEventListener("click", () => updateFeverUI(currentTemp - 0.1));
+      $("tempPlusBtn").addEventListener("click", () => updateFeverUI(currentTemp + 0.1));
+      $("tempSlider").addEventListener("input", (e) => updateFeverUI(parseFloat(e.target.value)));
+      document.querySelectorAll("#quickTemps .quick-chip").forEach((c) => c.addEventListener("click", () => updateFeverUI(parseFloat(c.dataset.val))));
+      $("cancelFeverBtn").addEventListener("click", () => $("feverModal").classList.remove("open"));
+      $("saveFeverBtn").addEventListener("click", () => {
+        const pat = getActivePatient();
+        pat.entries.push({ id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), type: "fever", label: t("fever"), emoji: "🌡️", temperature: currentTemp, timestamp: new Date().toISOString() });
+        saveToStorage(); renderPatientContent(); $("feverModal").classList.remove("open"); showToast(`🌡️ ${currentTemp.toFixed(1)} °C`);
+      });
+
+      function updateWeightUI(v) {
+        if (isNaN(v)) return; currentWeight = Math.min(150, Math.max(1, Math.round(v * 10) / 10));
+        $("weightSlider").value = Math.min(80, Math.max(2, currentWeight)).toFixed(1);
+        $("weightExactInput").value = currentWeight.toFixed(1); $("weightValueText").textContent = `${currentWeight.toFixed(1)} kg`;
+      }
+      $("weightBtn").addEventListener("click", () => {
+        ensureAudioContext(); const lw = [...getActivePatient().entries].reverse().find((e) => e.type === "weight");
+        updateWeightUI(lw ? lw.weight : 15.0); $("weightModal").classList.add("open");
+      });
+      $("weightMinusBtn").addEventListener("click", () => updateWeightUI(currentWeight - 0.1));
+      $("weightPlusBtn").addEventListener("click", () => updateWeightUI(currentWeight + 0.1));
+      $("weightSlider").addEventListener("input", (e) => updateWeightUI(parseFloat(e.target.value)));
+      $("weightExactInput").addEventListener("input", (e) => { const v = parseFloat(e.target.value); if (!isNaN(v) && v >= 1 && v <= 150) { currentWeight = Math.round(v * 10) / 10; $("weightValueText").textContent = `${currentWeight.toFixed(1)} kg`; } });
+      $("cancelWeightBtn").addEventListener("click", () => $("weightModal").classList.remove("open"));
+      $("saveWeightBtn").addEventListener("click", () => {
+        const v = parseFloat($("weightExactInput").value); if (isNaN(v) || v < 1 || v > 150) return;
+        const pat = getActivePatient(), r = Math.round(v * 10) / 10;
+        pat.entries.push({ id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), type: "weight", label: t("weight"), emoji: "⚖️", weight: r, timestamp: new Date().toISOString() });
+        saveToStorage(); renderPatientContent(); $("weightModal").classList.remove("open"); showToast(`⚖️ ${r.toFixed(1)} kg`);
+      });
+
+      function updateHeightUI(v) {
+        if (isNaN(v)) return; currentHeight = Math.min(220, Math.max(30, Math.round(v * 10) / 10));
+        $("heightSlider").value = Math.min(185, Math.max(40, currentHeight)).toFixed(1);
+        $("heightExactInput").value = currentHeight.toFixed(1); $("heightValueText").textContent = `${currentHeight.toFixed(1)} cm`;
+      }
+      $("heightBtn").addEventListener("click", () => {
+        ensureAudioContext(); const lh = [...getActivePatient().entries].reverse().find((e) => e.type === "height");
+        updateHeightUI(lh ? lh.height : 100.0); $("heightModal").classList.add("open");
+      });
+      $("heightMinusBtn").addEventListener("click", () => updateHeightUI(currentHeight - 0.5));
+      $("heightPlusBtn").addEventListener("click", () => updateHeightUI(currentHeight + 0.5));
+      $("heightSlider").addEventListener("input", (e) => updateHeightUI(parseFloat(e.target.value)));
+      $("heightExactInput").addEventListener("input", (e) => { const v = parseFloat(e.target.value); if (!isNaN(v) && v >= 30 && v <= 220) { currentHeight = Math.round(v * 10) / 10; $("heightValueText").textContent = `${currentHeight.toFixed(1)} cm`; } });
+      $("cancelHeightBtn").addEventListener("click", () => $("heightModal").classList.remove("open"));
+      $("saveHeightBtn").addEventListener("click", () => {
+        const v = parseFloat($("heightExactInput").value); if (isNaN(v) || v < 30 || v > 220) return;
+        const pat = getActivePatient(), r = Math.round(v * 10) / 10;
+        pat.entries.push({ id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), type: "height", label: t("height"), emoji: "📏", height: r, timestamp: new Date().toISOString() });
+        saveToStorage(); renderPatientContent(); $("heightModal").classList.remove("open"); showToast(`📏 ${r.toFixed(1)} cm`);
+      });
+
+      // Custom Button Modal
+      function renderEmojiPicker() {
+        $("selectedEmojiPreview").textContent = selectedEditEmoji;
+        $("emojiPickerGrid").innerHTML = EMOJI_CHOICES.map((em) => `<button type="button" class="emoji-opt ${em === selectedEditEmoji ? "selected" : ""}" data-e="${em}">${em}</button>`).join("");
+        $("emojiPickerGrid").querySelectorAll(".emoji-opt").forEach((el) => el.addEventListener("click", () => { selectedEditEmoji = el.dataset.e; renderEmojiPicker(); }));
+      }
+      function openAddButtonModal() {
+        editingButtonIndex = null; $("editBtnTitle").textContent = t("addBtnModalTitle"); $("editBtnDesc").textContent = t("addBtnModalDesc");
+        $("editBtnNameInput").value = ""; selectedEditEmoji = "💊"; $("deleteBtnRow").style.display = "none"; renderEmojiPicker(); $("editBtnModal").classList.add("open");
+      }
+      function openEditButtonModal(idx) {
+        editingButtonIndex = idx; const b = getActivePatient().buttons[idx];
+        $("editBtnTitle").textContent = t("editBtnModalTitle"); $("editBtnDesc").textContent = t("editBtnModalDesc");
+        $("editBtnNameInput").value = b.name; selectedEditEmoji = b.emoji; $("deleteBtnRow").style.display = "flex"; renderEmojiPicker(); $("editBtnModal").classList.add("open");
+      }
+      $("addNewBtnHeader").addEventListener("click", openAddButtonModal);
+      $("cancelEditBtn").addEventListener("click", () => $("editBtnModal").classList.remove("open"));
+      $("saveEditBtn").addEventListener("click", () => {
+        const pat = getActivePatient(), nm = $("editBtnNameInput").value.trim(); if (!nm) return;
+        if (editingButtonIndex === null) pat.buttons.push({ id: "btn_" + Date.now() + "_" + Math.random().toString(36).slice(2,5), name: nm.slice(0,24), emoji: selectedEditEmoji, updatedAt: Date.now() });
+        else { pat.buttons[editingButtonIndex].name = nm.slice(0,24); pat.buttons[editingButtonIndex].emoji = selectedEditEmoji; pat.buttons[editingButtonIndex].updatedAt = Date.now(); }
+        saveToStorage(); renderButtons(); $("editBtnModal").classList.remove("open");
+      });
+      $("deleteCustomBtn").addEventListener("click", () => {
+        if (editingButtonIndex === null) return;
+        const rem = getActivePatient().buttons.splice(editingButtonIndex, 1)[0];
+        state.deletedIds[rem.id] = Date.now(); saveToStorage(); renderButtons(); $("editBtnModal").classList.remove("open");
+      });
+
+      // Patient Modal
+      function renderAvatarPicker() {
+        $("selectedAvatarPreview").textContent = selectedAvatar;
+        $("avatarPickerGrid").innerHTML = AVATAR_CHOICES.map((av) => `<button type="button" class="emoji-opt ${av === selectedAvatar ? "selected" : ""}" data-a="${av}">${av}</button>`).join("");
+        $("avatarPickerGrid").querySelectorAll(".emoji-opt").forEach((el) => el.addEventListener("click", () => { selectedAvatar = el.dataset.a; renderAvatarPicker(); }));
+      }
+      function openAddPatientModal() {
+        editingPatientId = null; $("patientModalTitle").textContent = t("addPatientTitle"); $("patientNameInput").value = ""; $("patientDobInput").value = "";
+        selectedAvatar = AVATAR_CHOICES[state.patients.length % AVATAR_CHOICES.length]; $("deletePatientRow").style.display = "none"; renderAvatarPicker(); $("patientModal").classList.add("open");
+      }
+      function openEditPatientModal(id) {
+        const p = state.patients.find((x) => x.id === id); if (!p) return;
+        editingPatientId = p.id; $("patientModalTitle").textContent = t("editPatientTitle"); $("patientNameInput").value = p.name; $("patientDobInput").value = p.dob || "";
+        selectedAvatar = p.avatar; $("deletePatientRow").style.display = state.patients.length > 1 ? "flex" : "none"; renderAvatarPicker(); $("patientModal").classList.add("open");
+      }
+      $("editCurrentPatientBtn").addEventListener("click", () => openEditPatientModal(getActivePatient().id));
+      $("cancelPatientBtn").addEventListener("click", () => $("patientModal").classList.remove("open"));
+      $("savePatientBtn").addEventListener("click", () => {
+        const nm = $("patientNameInput").value.trim(), dob = $("patientDobInput").value || ""; if (!nm) return;
+        if (editingPatientId === null) { const np = createDefaultPatient(nm.slice(0,28), selectedAvatar, dob); state.patients.push(np); state.activePatientId = np.id; }
+        else { const p = state.patients.find((x) => x.id === editingPatientId); if (p) { p.name = nm.slice(0,28); p.avatar = selectedAvatar; p.dob = dob; p.updatedAt = Date.now(); } }
+        saveToStorage(); renderAll(); $("patientModal").classList.remove("open");
+      });
+      $("deletePatientBtn").addEventListener("click", () => {
+        if (!editingPatientId || state.patients.length <= 1) return;
+        state.patients = state.patients.filter((p) => p.id !== editingPatientId);
+        state.deletedIds[editingPatientId] = Date.now();
+        if (state.activePatientId === editingPatientId) state.activePatientId = state.patients[0].id;
+        saveToStorage(); renderAll(); $("patientModal").classList.remove("open");
+      });
+
+      // Prescription & Course Duration Modal
+      function renderRxTimes() {
+        $("rxTimesGrid").innerHTML = modalRxTimes.map((tm, i) => `<div class="rx-time-slot"><span>${escapeHtml(t("alarmSlotLabel", i + 1))}</span><input type="time" class="rx-slot" data-i="${i}" value="${escapeHtml(tm)}"/></div>`).join("");
+        $("rxTimesGrid").querySelectorAll(".rx-slot").forEach((inp) => inp.addEventListener("input", () => {
+          const idx = Number(inp.dataset.i); if (!/^\d{2}:\d{2}$/.test(inp.value)) return;
+          modalRxTimes[idx] = inp.value;
+          if (idx === 0 && modalRxAutoSynced && modalRxTimes.length > 1) {
+            modalRxTimes = distributeTimes(inp.value, modalRxTimes.length);
+            $("rxTimesGrid").querySelectorAll(".rx-slot").forEach((o) => { if (Number(o.dataset.i) > 0) o.value = modalRxTimes[Number(o.dataset.i)]; });
+          } else if (idx > 0) modalRxAutoSynced = false;
+        }));
+      }
+      function applyFreq(cnt) {
+        const n = Math.min(12, Math.max(1, parseInt(cnt, 10) || 1)); $("rxTimesPerDayInput").value = n;
+        modalRxTimes = distributeTimes(modalRxTimes[0] || "19:00", n); modalRxAutoSynced = true; renderRxTimes();
+      }
+      $("rxTimesPerDayInput").addEventListener("input", (e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v) && v >= 1 && v <= 12) applyFreq(v); });
+      document.querySelectorAll(".rx-freq-chip").forEach((c) => c.addEventListener("click", () => applyFreq(c.dataset.freq)));
+      document.querySelectorAll(".rx-dur-chip").forEach((c) => c.addEventListener("click", () => { $("rxDurationDaysInput").value = c.dataset.days; }));
+      $("rxRedistributeBtn").addEventListener("click", () => { modalRxTimes = distributeTimes(modalRxTimes[0] || "19:00", modalRxTimes.length); modalRxAutoSynced = true; renderRxTimes(); });
+      document.querySelectorAll(".rx-quick-hours").forEach((b) => b.addEventListener("click", () => {
+        const d = new Date(Date.now() + parseFloat(b.dataset.hours) * 3600000);
+        modalRxTimes = distributeTimes(`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`, modalRxTimes.length || 1);
+        modalRxAutoSynced = true; $("rxAlarmEnabled").checked = true; $("rxAlarmTimeBox").style.display = "block"; renderRxTimes();
+      }));
+      $("rxAlarmEnabled").addEventListener("change", () => { $("rxAlarmTimeBox").style.display = $("rxAlarmEnabled").checked ? "block" : "none"; });
+
+      function openAddRxModal() {
+        ensureAudioContext(); editingRxId = null; $("rxModalTitle").textContent = t("addRxTitle");
+        $("rxMedInput").value = ""; $("rxDosageInput").value = ""; $("rxDurationDaysInput").value = "7"; $("rxStartDateInput").value = toDateInput(Date.now());
+        $("rxAlarmEnabled").checked = true; $("rxTimesPerDayInput").value = 1; modalRxTimes = ["19:00"]; modalRxAutoSynced = true;
+        renderRxTimes(); $("rxAlarmTimeBox").style.display = "block"; $("rxModal").classList.add("open");
+      }
+      function openEditRxModal(id) {
+        ensureAudioContext(); const rx = getActivePatient().prescriptions.find((r) => r.id === id); if (!rx) return;
+        editingRxId = rx.id; $("rxModalTitle").textContent = t("editRxTitle"); $("rxMedInput").value = rx.medicine; $("rxDosageInput").value = rx.dosage;
+        $("rxDurationDaysInput").value = rx.durationDays ? String(rx.durationDays) : "0"; $("rxStartDateInput").value = toDateInput(rx.courseStartTs || Date.now());
+        $("rxAlarmEnabled").checked = rx.alarmEnabled; const c = rx.timesPerDay || (rx.alarmTimes && rx.alarmTimes.length) || 1;
+        $("rxTimesPerDayInput").value = c;
+        modalRxTimes = rx.alarmTimes && rx.alarmTimes.length ? [...rx.alarmTimes] : distributeTimes("19:00", c);
+        modalRxAutoSynced = !(rx.alarmTimes && rx.alarmTimes.length);
+        renderRxTimes(); $("rxAlarmTimeBox").style.display = rx.alarmEnabled ? "block" : "none"; $("rxModal").classList.add("open");
+      }
+      $("addRxBtn").addEventListener("click", openAddRxModal);
+      $("cancelRxBtn").addEventListener("click", () => $("rxModal").classList.remove("open"));
+      $("testAlarmSoundBtn").addEventListener("click", () => { ensureAudioContext(); playAlarmChime(); showToast("🔔"); });
+      $("saveRxBtn").addEventListener("click", () => {
+        ensureAudioContext(); const med = $("rxMedInput").value.trim(); if (!med) return;
+        const dosage = $("rxDosageInput").value.trim(), enIn = $("rxAlarmEnabled").checked;
+        const freq = Math.min(12, Math.max(1, parseInt($("rxTimesPerDayInput").value, 10) || modalRxTimes.length || 1));
+        const durV = parseInt($("rxDurationDaysInput").value, 10), durationDays = !isNaN(durV) && durV > 0 ? Math.min(365, durV) : null;
+        const sStr = $("rxStartDateInput").value || toDateInput(Date.now()), startTs = sStr === toDateInput(Date.now()) ? Date.now() : new Date(sStr + "T00:00:00").getTime();
+        const endTs = durationDays ? startTs + durationDays * 86400000 : null;
+        const slots = Array.from($("rxTimesGrid").querySelectorAll(".rx-slot")).map((i) => i.value).filter((v) => /^\d{2}:\d{2}$/.test(v));
+        const times = slots.length ? slots : distributeTimes("19:00", freq);
+        const nxt = enIn ? nextAlarmTs(times, Date.now(), endTs) : null, finalEn = Boolean(enIn && nxt !== null);
+        const pat = getActivePatient();
+        if (editingRxId === null) pat.prescriptions.push({ id: "rx_" + Date.now() + "_" + Math.random().toString(36).slice(2,5), medicine: med, dosage, alarmEnabled: finalEn, timesPerDay: freq, alarmTimes: times, alarmTargetTs: nxt, durationDays, courseStartTs: startTs, courseEndTs: endTs, updatedAt: Date.now() });
+        else { const rx = pat.prescriptions.find((r) => r.id === editingRxId); if (rx) Object.assign(rx, { medicine: med, dosage, alarmEnabled: finalEn, timesPerDay: freq, alarmTimes: times, alarmTargetTs: nxt, durationDays, courseStartTs: startTs, courseEndTs: endTs, updatedAt: Date.now() }); }
+        saveToStorage(); renderPrescriptions(); renderChart(); $("rxModal").classList.remove("open"); showToast(`💊 ${med}`);
+      });
+
+      function advanceAfterRing(rx) {
+        const nxt = nextAlarmTs(rx.alarmTimes, Date.now() + 61000, rx.courseEndTs);
+        rx.alarmEnabled = Boolean(nxt); rx.alarmTargetTs = nxt; rx.updatedAt = Date.now();
+      }
+      $("snoozeAlarmBtn").addEventListener("click", () => {
+        if (ringingAlarmRef) {
+          const p = state.patients.find((x) => x.id === ringingAlarmRef.patientId), rx = p && p.prescriptions.find((r) => r.id === ringingAlarmRef.rxId);
+          const sn = Date.now() + 600000;
+          if (rx && (!rx.courseEndTs || sn <= rx.courseEndTs)) { rx.alarmEnabled = true; rx.alarmTargetTs = sn; rx.updatedAt = Date.now(); saveToStorage(); renderPrescriptions(); renderChart(); showToast("⏰ +10 min"); }
+        }
+        ringingAlarmRef = null; $("alarmRingModal").classList.remove("open");
+      });
+      $("ackAlarmLogBtn").addEventListener("click", () => {
+        if (ringingAlarmRef) {
+          const p = state.patients.find((x) => x.id === ringingAlarmRef.patientId), rx = p && p.prescriptions.find((r) => r.id === ringingAlarmRef.rxId);
+          if (p && rx) { p.entries.push({ id: "e_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), type: "symptom", label: rx.medicine, emoji: "💊", timestamp: new Date().toISOString() }); advanceAfterRing(rx); saveToStorage(); if (p.id === getActivePatient().id) renderPatientContent(); showToast(`✅ ${rx.medicine}`); }
+        }
+        ringingAlarmRef = null; $("alarmRingModal").classList.remove("open");
+      });
+      $("dismissAlarmBtn").addEventListener("click", () => {
+        if (ringingAlarmRef) {
+          const p = state.patients.find((x) => x.id === ringingAlarmRef.patientId), rx = p && p.prescriptions.find((r) => r.id === ringingAlarmRef.rxId);
+          if (rx) { advanceAfterRing(rx); saveToStorage(); renderPrescriptions(); renderChart(); }
+        }
+        ringingAlarmRef = null; $("alarmRingModal").classList.remove("open");
+      });
+
+      // Language Switcher, Series Toggles, Filters, JSON, Clear
+      function applyLang(lang) {
+        currentLang = lang === "en" ? "en" : "fi";
+        try { localStorage.setItem(LANG_KEY, currentLang); } catch (e) {}
+        document.documentElement.lang = currentLang; document.title = t("pageTitle");
+        $("langFiBtn").classList.toggle("active", currentLang === "fi"); $("langEnBtn").classList.toggle("active", currentLang === "en");
+        const map = {
+          headerSubtitleText: "subtitle", editPatientChipText: "editPatientBtn", actionsSectionTitle: "actionsTitle", addNewBtnHeaderText: "addButton",
+          feverBtnLabel: "fever", feverBtnHint: "feverHint", weightBtnLabel: "weight", weightBtnHint: "weightHint", heightBtnLabel: "height", heightBtnHint: "heightHint",
+          range7dBtn: "range7d", rangeAllBtn: "rangeAll", fullscreenBtnText: "fullscreen", exitFullscreenBtnText: "exitFullscreen",
+          toggleFeverText: "toggleFever", toggleWeightText: "toggleWeight", toggleHeightText: "toggleHeight", toggleSymptomsText: "toggleSymptoms",
+          rxSectionTitle: "rxSectionTitle", testAlarmSoundText: "testSound", addRxBtnText: "addRx", historySectionTitle: "historyTitle",
+          exportJsonText: "saveJson", importJsonText: "loadJson", clearAllText: "clearData",
+          driveSectionTitle: "driveTitle", driveFileLabelText: "driveFileLabel", driveAutoSyncLabel: "driveAutoSync",
+          driveCreateFileText: "driveCreate", drivePickFileText: "drivePick", driveSyncNowText: "driveSyncNow", driveShareText: "driveShare", driveDisconnectText: "driveDisconnect",
+          driveConfigBtnText: "driveApiSettings", driveInfoBtnText: "driveInfoBtn",
+          feverModalTitle: "feverModalTitle", feverModalDesc: "feverModalDesc", cancelFeverBtn: "cancel", saveFeverBtn: "save",
+          weightModalTitle: "weightModalTitle", weightModalDesc: "weightModalDesc", weightModalPill: "weightModalPill", weightExactLabel: "weightExactLabel", cancelWeightBtn: "cancel", saveWeightBtn: "save",
+          heightModalTitle: "heightModalTitle", heightModalDesc: "heightModalDesc", heightModalPill: "heightModalPill", heightExactLabel: "heightExactLabel", cancelHeightBtn: "cancel", saveHeightBtn: "save",
+          editBtnNameLabel: "btnNameLabel", editBtnEmojiLabel: "chooseIconLabel", deleteCustomBtnText: "deleteBtnText", cancelEditBtn: "cancel", saveEditBtn: "save",
+          patientModalDesc: "patientModalDesc", patientNameLabel: "patientNameLabel", patientDobLabel: "patientDobLabel", patientAvatarLabel: "chooseAvatarLabel", deletePatientBtnText: "deletePatientText", cancelPatientBtn: "cancel", savePatientBtn: "save",
+          rxModalDesc: "rxModalDesc", rxMedLabel: "rxMedLabel", rxDosageLabel: "rxDosageLabel", rxDurationLabel: "rxDurationLabel", rxStartDateLabel: "rxStartDateLabel", rxDurOngoingChip: "courseOngoing",
+          rxAlarmGroupLabel: "rxAlarmGroupLabel", rxAlarmEnabledText: "rxAlarmEnabledText", rxTimesPerDayLabel: "rxTimesPerDayLabel", rxAlarmTimesLabel: "rxAlarmTimesLabel", rxRedistributeBtn: "rxRedistribute", rxQuick1m: "rxQuick1m", cancelRxBtn: "cancel", saveRxBtn: "save",
+          alarmRingTitle: "alarmRingTitle", snoozeAlarmBtn: "snooze10", ackAlarmLogBtn: "ackAndLog", dismissAlarmBtn: "dismissAlarm",
+          confirmClearTitle: "clearTitle", confirmClearNoBtn: "no", confirmClearYesBtn: "yes",
+          driveConfigTitle: "driveConfigTitle", driveConfigDesc: "driveConfigDesc", cancelDriveConfigBtn: "cancel", saveDriveConfigBtn: "save",
+          driveInfoTitle: "driveInfoTitle", driveInfoDesc: "driveInfoDesc", closeDriveInfoBtn: "gotIt",
+          driveShareTitle: "driveShareTitle", driveShareDesc: "driveShareDesc", closeDriveShareBtn: "close", openInDriveBtn: "openInDrive"
+        };
+        Object.entries(map).forEach(([id, k]) => { const el = $(id); if (el) el.textContent = t(k); });
+        $("rxMedInput").placeholder = t("rxMedPlaceholder"); $("rxDosageInput").placeholder = t("rxDosagePlaceholder"); $("rxDurationDaysInput").placeholder = t("rxDurationPlaceholder");
+        $("driveInfoSteps").innerHTML = t("driveInfoSteps"); $("driveShareSteps").innerHTML = t("driveShareSteps");
+        document.querySelectorAll(".rx-dur-chip").forEach((c) => { const d = Number(c.dataset.days); if (d > 0) c.textContent = currentLang === "en" ? `${d} d` : `${d} vrk`; });
+        document.querySelectorAll(".rx-freq-chip").forEach((c) => { c.textContent = `${c.dataset.freq}${t("perDaySuffix")}`; });
+        $("chartLegend").innerHTML = `
+          <div class="legend-item"><span class="legend-dot" style="background:#ff6b6b;"></span><span>${escapeHtml(t("legendFever"))}</span></div>
+          <div class="legend-item"><span class="legend-dot" style="background:#0284c7;"></span><span>${escapeHtml(t("legendWeight"))}</span></div>
+          <div class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span><span>${escapeHtml(t("legendHeight"))}</span></div>
+          <div class="legend-item"><span style="border-top:2px dashed #ffb020;width:16px;display:inline-block;"></span><span>${escapeHtml(t("legendThreshold"))}</span></div>
+          <div class="legend-item"><span style="border-left:2.5px dashed #3b82f6;height:14px;display:inline-block;"></span><span>${escapeHtml(t("legendDose"))}</span></div>`;
+        updateLiveClockAndAlarms(); renderAll();
+      }
+
+      $("langFiBtn").addEventListener("click", () => applyLang("fi"));
+      $("langEnBtn").addEventListener("click", () => applyLang("en"));
+      [["toggleFever","fever"],["toggleWeight","weight"],["toggleHeight","height"],["toggleSymptoms","symptoms"]].forEach(([id, k]) => {
+        $(id).addEventListener("change", () => { state.visibleSeries[k] = $(id).checked; saveToStorage(false); syncSeriesUI(); renderChart(); });
+      });
+      $("rangeFilters").addEventListener("click", (e) => {
+        const pill = e.target.closest(".filter-pill"); if (!pill) return;
+        currentRange = pill.dataset.range;
+        document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active"); renderChart();
+      });
+
+      $("exportJsonBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ app: "Pikku Potilas", version: 2, exportedAt: new Date().toISOString(), data: state }, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob), a = document.createElement("a");
+        a.href = url; a.download = `sairaudenseuranta-${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); showToast("💾 JSON");
+      });
+      $("importJsonBtn").addEventListener("click", () => { $("jsonFileInput").value = ""; $("jsonFileInput").click(); });
+      $("jsonFileInput").addEventListener("change", (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try { const n = normalizeDataObject(JSON.parse(ev.target.result)); if (!n) throw 0; state = n; saveToStorage(); renderAll(); showToast(`📂 ${state.patients.length}`); }
+          catch { showToast("❌ JSON"); }
+        };
+        r.readAsText(f);
+      });
+
+      $("clearAllBtn").addEventListener("click", () => { $("confirmClearDesc").textContent = t("clearDesc", getActivePatient().name); $("confirmClearModal").classList.add("open"); });
+      $("confirmClearNoBtn").addEventListener("click", () => $("confirmClearModal").classList.remove("open"));
+      $("confirmClearYesBtn").addEventListener("click", () => {
+        const pat = getActivePatient(), ts = Date.now();
+        pat.entries.forEach((e) => state.deletedIds[e.id] = ts); pat.prescriptions.forEach((r) => state.deletedIds[r.id] = ts);
+        pat.entries = []; pat.prescriptions = []; saveToStorage(); renderPatientContent(); $("confirmClearModal").classList.remove("open"); showToast(`🗑️ ${pat.name}`);
+      });
+
+      ["feverModal","weightModal","heightModal","editBtnModal","patientModal","rxModal","confirmClearModal","driveConfigModal","driveInfoModal","driveShareModal"]
+        .forEach((id) => $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).classList.remove("open"); }));
+
+      // Init
+      try { const l = localStorage.getItem(LANG_KEY); if (l === "fi" || l === "en") currentLang = l; } catch (e) {}
+      loadDriveConfig();
+      loadFromStorage();
+      applyLang(currentLang);
+      setInterval(updateLiveClockAndAlarms, 1000);
+    })();
+  </script>
+</body>
+</html>
